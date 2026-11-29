@@ -1230,10 +1230,28 @@ const pulse = d => [...Array(24).keys()].map(k => 2 / ((k + 1) * Math.PI) * Math
 const FORMANTS = { a: [[800, 1], [1150, .5], [2900, .25]], e: [[400, 1], [1700, .35], [2600, .25]], o: [[450, 1], [800, .45], [2830, .15]], u: [[325, 1], [700, .3], [2530, .1]], i: [[300, 1], [2200, .3], [3000, .2]] };
 
 // loudness balance per algorithm (measured)
+/* Per-algorithm voicing, fitted to recordings of the instrument at three knob positions
+   (Sea/Sun 30, 127 and 220; both knobs moved together, so the axis below is driven by Sun and
+   Sea's independent effect remains unmeasured). lp = lowpass cutoff in multiples of the
+   fundamental, [constant, per-Sun]; sh = high-shelf gain in dB, [constant, per-Sun], used where
+   the instrument is brighter than the model; gate = Sun range over which the voice fades in,
+   for the two algorithms that fall silent with the knobs down. Algorithms with no entry are
+   left untouched: there are no recordings for them. */
+const TONE = {
+  9: { lp: [-0.25, 14.81], q: 0.7 },
+  18: { lp: [1.50, 0.00], q: 0.7 },
+  19: { sh: [7.72, 6.49] },
+  20: { lp: [2.13, -0.03], q: 0.7 },
+  21: { gate: [0.14, 0.38] },
+  22: { lp: [1.43, 0.56], q: 0.7 },
+  27: { lp: [2.50, 0.00], q: 0.7 },
+  31: { lp: [16.90, -17.80], q: 0.7, gate: [0.14, 0.38] }
+};
+
 /* Per-algorithm loudness trim. Algorithms 9, 18, 19, 20, 21, 22, 27 and 31 are calibrated against
    recordings of the instrument (key 1, knobs centred, effects off); the rest keep the level they
    had before the octave correction. Measured, not tuned by ear - see the recordings for sources. */
-const TRIM = { 0: 1.319, 1: 0.896, 2: 1.312, 3: 1.38, 4: 1.011, 5: 1.017, 6: 0.991, 7: 1.617, 8: 2.558, 9: 6.081, 10: 0.742, 11: 1.018, 12: 1.03, 13: 1.032, 14: 1.017, 15: 1.013, 16: 0.484, 17: 0.448, 18: 0.33, 19: 1.097, 20: 0.244, 21: 1.35, 22: 1.972, 23: 0.39, 24: 0.449, 25: 0.695, 26: 0.591, 27: 0.145, 28: 1.013, 29: 1.081, 30: 0.941, 31: 0.185 };
+const TRIM = { 0: 1.319, 1: 0.896, 2: 1.312, 3: 1.38, 4: 1.011, 5: 1.017, 6: 0.991, 7: 1.617, 8: 2.558, 9: 5.532, 10: 0.742, 11: 1.018, 12: 1.03, 13: 1.032, 14: 1.017, 15: 1.013, 16: 0.484, 17: 0.448, 18: 0.324, 19: 0.914, 20: 0.203, 21: 1.202, 22: 2.052, 23: 0.39, 24: 0.449, 25: 0.695, 26: 0.591, 27: 0.147, 28: 1.013, 29: 1.081, 30: 0.941, 31: 0.15 };
 function playVoice(note, p, hold = 0.7) {
   audio(); setFx(p);
   const sustain = hold === Infinity; if (sustain) hold = 20;
@@ -1244,7 +1262,15 @@ function playVoice(note, p, hold = 0.7) {
      18-22 at key 1 (110.0 Hz) and algorithm 31 at key 6 (246.4 Hz measured, 246.9 predicted). */
   const f = 440 * Math.pow(2, (note + st.octave * 12 + 12 - 69) / 12);
   const t = AC.currentTime + 0.012, rel = 0.06 + rk * rk * 5;
-  const out = G(0), trim = G(TRIM[a] || 1); out.connect(trim); trim.connect(BUS.in);
+  const out = G(0), trim = G(TRIM[a] || 1);
+  let tail = out;
+  { const tn = TONE[a];
+    if (tn) {
+      if (tn.lp) { const n = F('lowpass', Math.max(60, Math.min(20000, f * (tn.lp[0] + tn.lp[1] * sun))), tn.q || .7); tail.connect(n); tail = n; }
+      if (tn.sh) { const n = F('highshelf', Math.min(16000, f * 3)); n.type = 'highshelf'; n.gain.value = tn.sh[0] + tn.sh[1] * Math.log(Math.max(.02, sun)); tail.connect(n); tail = n; }
+      if (tn.gate) { const g = G(Math.max(0, Math.min(1, (sun - tn.gate[0]) / (tn.gate[1] - tn.gate[0])))); tail.connect(g); tail = g; }
+    } }
+  tail.connect(trim); trim.connect(BUS.in);
   let end = t + hold + rel * 1.4 + 0.15;
   const E = (peak, att, dec, sus) => { const g = out.gain; g.setValueAtTime(0.0001, t); g.linearRampToValueAtTime(peak, t + att); g.setTargetAtTime(peak * sus, t + att, Math.max(.01, dec)); g.setTargetAtTime(0, t + hold, rel / 4); };
   const pan = v => { const s = AC.createStereoPanner ? AC.createStereoPanner() : G(1); if (s.pan) s.pan.value = v; s.connect(out); return s; };
