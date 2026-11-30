@@ -2956,59 +2956,5 @@ showWelcome();
 setTimeout(() => { try { boardPicture(FINISHES[st.finish] || FINISHES.light); domePicture(false); domePicture(true); knobPicture(); } catch (e) {} }, 800);
 })();
 </script>
-<script>
-  /* Usage tracker: anonymous session id + country code -> "app usage" Sheet, tab TERRA.
-     Inside Apps Script it calls the server functions directly, as before. On any other host
-     (GitHub Pages included) it posts the same two events to the Apps Script Web App below.
-     Leave ENDPOINT empty and nothing is sent at all. */
-  (function () {
-    const ENDPOINT = 'https://script.google.com/macros/s/AKfycbxC2DXZ0U660vDQGp96Gn1QUZ8TbWPKcUCRIb9PhgjCZllo5xH3WUGGyW72wFa-RQaP/exec';
-    const PING_MS = 60000;          // how often to report a still-open tab
-    const MAX_MINUTES = 120;        // stop pinging after this long, so idle tabs cannot run up quota
-    const GAS = !!(window.google && google.script && google.script.run);
-    if (!GAS && !ENDPOINT) return;
-
-    // one id per browser-tab session: a reload in the same tab stays one visit, and
-    // nothing is persisted between visits
-    let id;
-    try {
-      id = sessionStorage.getItem('terra_sid');
-      if (!id) {
-        id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
-          : Date.now().toString(36) + Math.random().toString(36).slice(2);
-        sessionStorage.setItem('terra_sid', id);
-      }
-    } catch (e) {
-      id = Date.now().toString(36) + Math.random().toString(36).slice(2);
-    }
-
-    const send = (fn, extra) => {
-      if (GAS) { try { google.script.run[fn === 'start' ? 'logStart' : 'logPing'](id, extra || ''); } catch (e) {} return; }
-      const body = JSON.stringify(Object.assign({ fn: fn, id: id }, fn === 'start' ? { country: extra || '' } : null));
-      try {
-        // text/plain keeps this a simple request, so there is no CORS preflight
-        const blob = new Blob([body], { type: 'text/plain;charset=UTF-8' });
-        if (navigator.sendBeacon && navigator.sendBeacon(ENDPOINT, blob)) return;
-      } catch (e) {}
-      try {
-        fetch(ENDPOINT, { method: 'POST', body: body, keepalive: true, mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=UTF-8' } }).catch(() => {});
-      } catch (e) {}
-    };
-
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 3000);
-    fetch('https://api.country.is/', { signal: ctrl.signal })
-      .then(r => r.json()).then(d => d.country || '').catch(() => '')
-      .then(country => { clearTimeout(timer); send('start', country); });
-
-    let pings = 0;
-    const iv = setInterval(function () {
-      if (document.hidden) return;
-      if (++pings * PING_MS > MAX_MINUTES * 60000) { clearInterval(iv); return; }
-      send('ping');
-    }, PING_MS);
-  })();
-</script>
 </body>
 </html>
