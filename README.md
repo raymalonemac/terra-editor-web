@@ -1,22 +1,51 @@
-# TERRA Sound Editor — OFFLINE
+# TERRA Sound Editor — web server version
 
-**Do not load any `.smp` file produced by this editor into a TERRA.**
+Designed by Ray Malone. Unofficial editor for the SOMA Laboratory TERRA (firmware 1.7).
 
-The editor has been taken offline. Preset files it wrote did not play on hardware:
-three separate files produced no sound on a real instrument, including one whose
-preset records were byte-for-byte copies of records the instrument itself had
-written. The instrument's owner reports a TERRA left in a bad state after loading
-them.
+## Run it
 
-The editor only ever read and wrote preset files. It contains no firmware and has
-never written firmware. But until the `.smp` format is verified against hardware,
-nothing here should be loaded into an instrument.
+Upload the contents of this folder to any static web host, e.g. Apache, Nginx, GitHub Pages, Netlify or a shared host. No PHP, database or build step is needed.
 
-If you loaded a file from here and your TERRA is not behaving, restore your own
-backup of its memory, or contact SOMA Laboratory support. This is not their
-software and is not supported by them.
+```
+terra-editor-web/
+├── index.html   ← the whole app (same file as Index.html in the Apps Script project)
+└── README.md
+```
 
-The editor source remains in this repository's git history. It will not be served
-again until writing preset files is known to be safe.
+To try it locally:
 
-Designed by Ray Malone. Unofficial. TERRA is a trademark of SOMA Laboratory.
+```
+cd terra-editor-web
+python3 -m http.server 8000
+# open http://localhost:8000
+```
+
+Opening `index.html` straight from disk also works, but some browsers block storage on `file://`. Serving it over http(s) is more reliable.
+
+## Differences from the Apps Script version
+
+| | Apps Script | Web server |
+|---|---|---|
+| Saved .smp files & library | Your Drive, folder "TERRA Presets" (owner only) | This browser (localStorage), per device |
+| Header buttons | Drive · Save to Drive | Saved files · Save in browser |
+| Usage tracker | Logs to the "app usage" Sheet, tab TERRA | Off (the tracker needs Apps Script) |
+| ⇄ Link · MIDI SysEx | Blocked (Google's embedded page doesn't allow MIDI) | Works in Chrome / Edge over **https** or **localhost** |
+
+The ⇄ Link tab's **Compare with a file** works in both.
+
+Everything else is identical: editor, Create, Play, presets, export/import of .smp and .json.
+To move sounds between devices, use **Export .json** / **Import .json** or the `.smp` exports.
+
+## Keeping both versions in sync
+
+There is **one source file**. It detects where it runs:
+
+- Inside Apps Script, `google.script.run` exists → Drive storage, owner check, tracker.
+- Anywhere else → browser storage, no tracker.
+
+After any change, copy the same file to both places:
+
+- Apps Script project → `Index.html`
+- Web server → `index.html`
+
+`Code.gs` is used only by the Apps Script version.
