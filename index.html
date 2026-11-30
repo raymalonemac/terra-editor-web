@@ -2962,7 +2962,7 @@ setTimeout(() => { try { boardPicture(FINISHES[st.finish] || FINISHES.light); do
      (GitHub Pages included) it posts the same two events to the Apps Script Web App below.
      Leave ENDPOINT empty and nothing is sent at all. */
   (function () {
-    const ENDPOINT = '';            // <- paste the Apps Script Web App /exec URL here
+    const ENDPOINT = 'https://script.google.com/macros/s/AKfycbxC2DXZ0U660vDQGp96Gn1QUZ8TbWPKcUCRIb9PhgjCZllo5xH3WUGGyW72wFa-RQaP/exec';
     const PING_MS = 60000;          // how often to report a still-open tab
     const MAX_MINUTES = 120;        // stop pinging after this long, so idle tabs cannot run up quota
     const GAS = !!(window.google && google.script && google.script.run);
