@@ -843,15 +843,15 @@ const TERRA_PACK = (() => {
     ['Breathy Noise Pad','Classic',8,[55,85,35,25,75,55],3,36,'dorian',0,0,'Air and noise motion'],
     ['Fat FM Bass','Classic',17,[30,25,40,45,20,12],1,12,'mpenta',0,0,'Round, heavy low end'],
     ['Reese Bass','Classic',23,[35,35,30,55,25,15],1,12,'minor',0,0,'Stereo detuned saws'],
-    ['Acid Squelch Bass','Classic',22,[30,20,55,80,30,18],2,14,'mpenta',0,0,'Resonant saw, 303 spirit'],
+    ['Acid Squelch Bass','Classic',22,[30,20,55,80,30,18],2,14,'mpenta',0,0,'Resonant saw, acid spirit'],
     ['Square Sub Bass','Classic',20,[25,30,35,30,15,8],0,12,'minor',0,0,'Clean square sub'],
-    ['Booming Kick Bass','Classic',21,[25,40,40,60,20,10],0,9,'mpenta',0,0,'808-style kick bass'],
+    ['Booming Kick Bass','Classic',21,[25,40,40,60,20,10],0,9,'mpenta',0,0,'Drum-machine kick bass'],
     ['Organ Bass','Classic',19,[30,30,50,30,20,10],1,12,'major',0,0,'Additive organ low end'],
     ['Metallic FM Bass','Classic',18,[30,25,45,60,25,15],1,14,'minor',0,0,'Clanky FM bass'],
     ['Growl Bass','Classic',24,[35,30,45,70,25,15],2,10,'mpenta',0,0,'Complex detuned FM growl'],
     ['Synth Drum Kit','Classic',10,[30,30,40,30,25,15],1,0,'drums',0,0,'Kick, snare, hats on the keys'],
     ['Organ Arpeggio','Classic',25,[40,45,55,20,55,35],1,36,'major',0,0,'Classic up-down organ arp'],
-    ['Synthi Arpeggio','Classic',26,[40,40,60,45,60,40],2,38,'minor',0,0,'Noisy vintage arp'],
+    ['Matrix Arpeggio','Classic',26,[40,40,60,45,60,40],2,38,'minor',0,0,'Noisy vintage arp'],
     ['Soft Lead','Classic',29,[35,40,35,40,50,30],3,40,'major',0,0,'Singing mono lead'],
     ['Detuned Solo Lead','Classic',30,[35,45,40,60,50,35],3,43,'minor',0,0,'Wide LFO-detuned lead'],
     ['Robot Voder','Classic',32,[20,40,25,40,30,20],2,36,'chromatic',0,0,'Vintage speaking machine'],
@@ -983,7 +983,7 @@ const GROUPS = [
 const ALGS = [
   ['Acoustic family', '11', 'LFO frequency', 'Attack brightness', ['Pitch down to full stop', 'Mod osc 1 depth', 'Mod osc 2 depth', 'LYRA-style modulation']],
   ['Distorted resonant LPF', '12 / 2', 'LPF resonance', 'Distortion gain'],
-  ['80s CASIO tone', '8', 'LFO frequency', 'Wavetable select'],
+  ['80s home-keyboard tone', '8', 'LFO frequency', 'Wavetable select'],
   ['Detuned saw resonators', '10', 'Oscillator detune', 'Shine'],
   ['Singing bowls & bells', '10', 'LFO frequency', 'Distortion gain'],
   ['Church organ', '9', 'Portamento', 'Waveshaper drive'],
@@ -1006,7 +1006,7 @@ const ALGS = [
   ['Stereo detuned saw bass', 'mono', 'LFO tempo', 'LPF resonance'],
   ['Complex detuned FM bass', 'mono', 'Detune', 'Env → FM feedback'],
   ['Organ arpeggiator', 'arp', 'LFO tempo', 'Arp pattern', ['Oct-up bend + noise', 'Adds octave down', 'Adds octave up + harm.', 'HF harmonics']],
-  ['Synthi arpeggiator', 'arp', 'LFO tempo', 'Arp pattern'],
+  ['Matrix arpeggiator', 'arp', 'LFO tempo', 'Arp pattern'],
   ['Resonance arpeggiator', 'arp', 'LFO tempo', 'Arp pattern'],
   ['Metallic arpeggiator', 'arp', 'LFO tempo', 'Arp pattern'],
   ['Soft solo', 'mono', 'FX → FM feedback', 'Distortion drive'],
@@ -1301,7 +1301,7 @@ function playVoice(note, p, hold = 0.7) {
       const lp = F('lowpass', f * 3, 1 + sea * 18); lp.frequency.setValueAtTime(f * 12, t); lp.frequency.setTargetAtTime(f * 2.5, t, .2);
       const sh = SH(.1 + sun), s1 = O('sawtooth', f, t, end), s2 = O('sawtooth', f, t, end, 8);
       s1.connect(sh); s2.connect(sh); chain(sh, lp, G(.5), out); E(.22, .01, .3, .7); break; }
-    case 2: { // 80s CASIO tables
+    case 2: { // 80s home-keyboard wavetables
       const tables = [pulse(.5), pulse(.25), [1, .6, .5, .3, .25, .15, .1], [1, 0, .5, 0, .3, 0, .2, .1, 0, .15]];
       const o = O(wave('c' + Math.min(3, Math.floor(sun * 4)), tables[Math.min(3, Math.floor(sun * 4))]), f, t, end);
       LFO('sine', 1 + sea * 8, f * .006, t + .2, end, o.frequency);
