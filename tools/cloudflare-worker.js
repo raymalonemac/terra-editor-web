@@ -51,9 +51,15 @@ export default {
       secs,
       country: /^[A-Z]{2}$/.test(country) ? country : ''
     };
-    // one key per visit; they are removed once flushed, and expire on their own if a flush fails
-    await env.VISITS.put('v:' + Date.now() + ':' + crypto.randomUUID(), JSON.stringify(row),
-      { expirationTtl: 60 * 60 * 24 * 60 });
+    // Key on the visit's own id so a later, longer report replaces the earlier one instead of
+    // adding a second row. Ids that are not a plain uuid-ish string get their own key.
+    const id = String(body.id || '').replace(/[^a-zA-Z0-9-]/g, '').slice(0, 40);
+    const key = 'v:' + (id || Date.now() + '-' + crypto.randomUUID());
+    const prev = await env.VISITS.get(key);
+    if (prev) {
+      try { const p = JSON.parse(prev); if (p.secs >= secs) return new Response('ok', { headers: head }); } catch (e) {}
+    }
+    await env.VISITS.put(key, JSON.stringify(row), { expirationTtl: 60 * 60 * 24 * 60 });
 
     return new Response('ok', { headers: head });
   },

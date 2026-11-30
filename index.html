@@ -2951,33 +2951,37 @@ setTimeout(() => { try { boardPicture(FINISHES[st.finish] || FINISHES.light); do
 })();
 </script>
 <script>
-  /* Visit counter. Posts one number - how many seconds this tab was actually visible - to a
-     Cloudflare Worker when the visit ends. The Worker stamps the country at the edge and
-     buffers the row; a daily job appends it to usage.csv, which stats.html reads.
-     No id, no cookie, no storage, nothing identifying leaves the page, and with ENDPOINT
-     empty nothing is sent at all. */
+  /* Visit counter. Reports how many seconds this tab has actually been visible: once
+     after a short while, again when the visit ends. Both carry the same random id, which
+     exists only in this page's memory, so the Worker overwrites one row rather than adding
+     two - the end-of-visit report is unreliable on some browsers, and this way a visit is
+     still counted even if it never arrives.
+     No cookie, no storage, nothing identifying, and with ENDPOINT empty nothing is sent. */
   (function () {
     const ENDPOINT = 'https://terra-editor-web.iraymalone.workers.dev';
+    const FIRST_REPORT_MS = 20000;
     if (!ENDPOINT || !navigator.sendBeacon) return;
+    const id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+      : Date.now().toString(36) + Math.random().toString(36).slice(2);
     let shown = document.visibilityState === 'visible' ? Date.now() : 0;
-    let visible = 0, sent = false;
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) { if (shown) { visible += Date.now() - shown; shown = 0; } }
-      else if (!shown) shown = Date.now();
-    });
-    const flush = () => {
-      if (sent) return;
-      if (shown) { visible += Date.now() - shown; shown = 0; }
-      const secs = Math.round(visible / 1000);
-      if (secs < 2) return;
-      sent = true;
+    let visible = 0, best = 0;
+    const seconds = () => Math.round((visible + (shown ? Date.now() - shown : 0)) / 1000);
+    const send = () => {
+      const secs = seconds();
+      if (secs < 2 || secs <= best) return;        // never report a shorter visit than already sent
+      best = secs;
       try {
         navigator.sendBeacon(ENDPOINT,
-          new Blob([JSON.stringify({ secs: secs })], { type: 'text/plain;charset=UTF-8' }));
+          new Blob([JSON.stringify({ id: id, secs: secs })], { type: 'text/plain;charset=UTF-8' }));
       } catch (e) {}
     };
-    addEventListener('pagehide', flush);
-    addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { if (shown) { visible += Date.now() - shown; shown = 0; } send(); }
+      else if (!shown) shown = Date.now();
+    });
+    addEventListener('pagehide', send);
+    setTimeout(send, FIRST_REPORT_MS);
+    setInterval(send, 60000);
   })();
 </script>
 </body>
