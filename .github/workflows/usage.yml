@@ -1,0 +1,39 @@
+name: Update usage data
+
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: usage
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch buffered visits from the Worker
+        run: curl -fsS --max-time 30 "$WORKER/export" -o export.csv
+        env:
+          WORKER: https://terra-editor-web.iraymalone.workers.dev
+
+      - name: Merge into usage.csv
+        run: node tools/merge-usage.js < export.csv && rm -f export.csv
+
+      - name: Commit if it changed
+        run: |
+          if [ -n "$(git status --porcelain usage.csv)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add usage.csv
+            git commit -m "Update usage data"
+            git push
+          else
+            echo "nothing to commit"
+          fi

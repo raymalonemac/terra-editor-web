@@ -1,32 +1,16 @@
 # Cloudflare Workers config for the visit collector in tools/cloudflare-worker.js.
 # Only the Worker is deployed from here; the website itself is served by GitHub Pages.
 #
-# Before the first deploy succeeds you must:
-#   1. Create a KV namespace and put its id below (Storage & Databases -> KV).
-#   2. Add the GITHUB_TOKEN secret in the Worker's settings - never in this file,
-#      which is public.
+# The Worker holds no credentials and needs no secrets. It buffers visits in KV and exposes
+# them read-only at /export; the scheduled GitHub Action commits them to usage.csv using its
+# own built-in token.
 
-name = "terra-editor-web"   # must match the Worker Cloudflare deploys into
+name = "terra-editor-web"
 main = "tools/cloudflare-worker.js"
 compatibility_date = "2025-01-01"
-
-# Serve the Worker on its workers.dev URL; without this it deploys with no route
-# and the page has nothing to post to.
 workers_dev = true
 
-# Buffer of visits waiting to be written to usage.csv.
+# Buffer of visits waiting to be exported. Rows expire by themselves after 60 days.
 [[kv_namespaces]]
 binding = "VISITS"
 id = "30b411a4068b49dda1f85b846bc296c8"
-
-# Daily flush: appends buffered visits to usage.csv in one commit.
-# The flush key lives in the account Secrets Store; bound here under the name the Worker
-# reads. GITHUB_TOKEN is not bound yet - add it as a Worker secret, or as another store
-# secret bound the same way, or every flush fails.
-[[secrets_store_secrets]]
-binding = "FLUSH_KEY"
-store_id = "314ff0ba31874142989ac0022c12c54c"
-secret_name = "terra"
-
-[triggers]
-crons = ["0 4 * * *"]
