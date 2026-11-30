@@ -534,7 +534,8 @@ body.playmode .ednotes{display:inline-flex;align-items:center;gap:8px}
 .wactions .btn:focus-visible{box-shadow:0 0 0 3px rgba(255,200,100,.7),0 0 22px rgba(255,170,60,.5)}
 .wauth{display:inline-block;margin-top:12px;padding:7px 16px;border-radius:999px;font:600 15px/1.35 var(--read);color:#5a3a12;background:#f1dcae;border:1px solid rgba(150,100,30,.4)}
 .wrisk{margin:6px auto 8px;max-width:620px;font:400 16.5px/1.5 var(--read);color:#5a2414;padding:10px 16px;border-radius:12px;background:#f8e1d3;border:1px solid rgba(158,69,39,.35)}
-.wrisk b{font:700 13px var(--rune);letter-spacing:.1em;text-transform:uppercase;color:#8a2f1a}
+.wrisk b{display:block;margin-top:4px;font:700 13px var(--rune);letter-spacing:.1em;text-transform:uppercase;color:#8a2f1a}
+.wrisk-hd{font-weight:700;color:#8a2f1a;margin-bottom:2px}
 .wsig{margin-top:18px;font:italic 500 16px var(--read);color:#7a5a32}
 @media (max-width:860px){.wnotes{grid-template-columns:1fr 1fr}.wnotes .wnote:last-child{grid-column:1 / -1}}
 @media (max-width:640px){.welcomecard{padding:26px 18px 20px}.welcomecard h1{font-size:28px}.wnotes{grid-template-columns:1fr}.wlead{font-size:17px}}
@@ -1664,7 +1665,10 @@ function showWelcome() {
           h('span', {}, 'What you hear in here are simple placeholder tones to help you find your way. They are not TERRA’s voice. The real instrument is rich, alive and endlessly modulated: it breathes under your fingers.')),
         h('div', { class: 'wnote' }, h('b', {}, 'Presets only, no firmware'),
           h('span', {}, 'This editor only reads and writes preset files. It contains no alternative firmware and never will. We don’t recommend changing TERRA’s firmware: stick to SOMA’s official updates.'))),
-      h('div', { class: 'wrisk' }, h('b', {}, 'Use at your own risk.'), ' Always back up your TERRA’s memory (S + G, then H) before loading any file from this editor.'),
+      h('div', { class: 'wrisk' },
+        h('div', { class: 'wrisk-hd' }, 'Save your existing presets first!'),
+        h('div', {}, 'Always back up your TERRA’s memory (S + G, then H) before loading any file from this editor.'),
+        h('b', {}, 'Use at your own risk.')),
       h('p', { class: 'wlead' }, 'So build your presets here, send them to the wood, and let your TERRA do the singing. No TERRA yet? The real experience is waiting.'),
       h('div', { class: 'wactions' },
         h('button', { class: 'btn primary wgo', onclick: close }, '✦ Enter the workshop'),
