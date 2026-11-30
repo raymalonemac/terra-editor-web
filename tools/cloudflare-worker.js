@@ -41,8 +41,15 @@ export default {
     // for the cron. Does nothing unless FLUSH_KEY is set as a secret and matches.
     const flushKey = new URL(request.url).searchParams.get('flush');
     if (flushKey) {
-      const want = await secret(env.FLUSH_KEY);
-      if (!want || flushKey !== want) return new Response('no', { status: 403, headers: head });
+      let want = null, readErr = '';
+      try { want = await secret(env.FLUSH_KEY); } catch (e) { readErr = e.message; }
+      if (!want) {
+        return new Response('FLUSH_KEY is not reaching this Worker' +
+          (readErr ? ' (' + readErr + ')' : '') +
+          '. Bound names here: ' + Object.keys(env).join(', '),
+          { status: 403, headers: head });
+      }
+      if (flushKey !== want) return new Response('flush key does not match', { status: 403, headers: head });
       try {
         const n = await flush(env);
         return new Response('flushed ' + n + ' visit(s)', { headers: head });
