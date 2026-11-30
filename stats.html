@@ -352,6 +352,70 @@
   let map = null, mapData = {};
   const centers = {};
 
+  // Flag colours, read from the country's emoji once and cached. Avoids carrying a colour
+  // table for 200 countries; where emoji do not render as flags this returns null and the
+  // map falls back to the plain tint.
+  const flagPaint = {};
+  function flagColors(cc) {
+    if (cc in flagPaint) return flagPaint[cc];
+    let res = null;
+    try {
+      const c = document.createElement('canvas');
+      c.width = c.height = 40;
+      const x = c.getContext('2d', { willReadFrequently: true });
+      x.font = '34px "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Emoji", system-ui, sans-serif';
+      x.textBaseline = 'top';
+      x.fillText(flag(cc), 2, 2);
+      const d = x.getImageData(0, 0, 40, 40).data;
+      const tally = {};
+      let opaque = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 200) continue;
+        opaque++;
+        const k = ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4);
+        tally[k] = (tally[k] || 0) + 1;
+      }
+      if (opaque > 200) {
+        let top = Object.keys(tally).sort((a, b) => tally[b] - tally[a]).slice(0, 4).map(k => {
+          k = +k;
+          const ch = v => v * 17;
+          const rgb = [ch((k >> 8) & 15), ch((k >> 4) & 15), ch(k & 15)];
+          return { rgb, lum: (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255 };
+        });
+        // the map is light, so a white-dominated flag would be invisible: keep white only
+        // when the flag has nothing else
+        const vivid = top.filter(c => c.lum < 0.86);
+        if (vivid.length) top = vivid;
+        top = top.slice(0, 3);
+        if (top.length) res = top.map(c => 'rgb(' + c.rgb.join(',') + ')');
+      }
+    } catch (e) {}
+    flagPaint[cc] = res;
+    return res;
+  }
+
+  // one hard-stop gradient per country, so the bands read as a flag rather than a blur
+  function flagFill(svg, code, colors) {
+    const id = 'flag-' + code;
+    if (svg.querySelector('#' + id)) return 'url(#' + id + ')';
+    let defs = svg.querySelector('defs');
+    if (!defs) { defs = document.createElementNS(SVGNS, 'defs'); svg.insertBefore(defs, svg.firstChild); }
+    const g = document.createElementNS(SVGNS, 'linearGradient');
+    g.setAttribute('id', id);
+    g.setAttribute('x1', '0'); g.setAttribute('y1', '0');
+    g.setAttribute('x2', '1'); g.setAttribute('y2', '0');
+    colors.forEach((col, i) => {
+      [i / colors.length, (i + 1) / colors.length].forEach(off => {
+        const st = document.createElementNS(SVGNS, 'stop');
+        st.setAttribute('offset', (off * 100) + '%');
+        st.setAttribute('stop-color', col);
+        g.appendChild(st);
+      });
+    });
+    defs.appendChild(g);
+    return 'url(#' + id + ')';
+  }
+
   const mix = (a, b, t) => {
     const h = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
     const A = h(a), B = h(b);
@@ -412,7 +476,7 @@
   function drawPins(counts) {
     const root = $('map');
     root.querySelectorAll('.pin').forEach(n => n.remove());
-    root.querySelectorAll('path[data-code]').forEach(p => p.style.fill = '');
+    root.querySelectorAll('path[data-code]').forEach(p => { p.style.fill = ''; p.style.fillOpacity = ''; p.style.stroke = ''; });
     const codes = Object.keys(counts);
     if (!codes.length) return;
     const max = Math.max(1, ...codes.map(c => counts[c]));
@@ -421,7 +485,15 @@
       const path = root.querySelector('path[data-code="' + code + '"]');
       if (!path) return;
       const t = Math.sqrt(counts[code] / max);
-      path.style.fill = mix('#d6d5ff', '#8b8bf9', t);
+      const cols = flagColors(code);
+      if (cols) {
+        // colour now says which country, so busyness is carried by how solid it is
+        path.style.fill = flagFill(path.ownerSVGElement, code, cols);
+        path.style.fillOpacity = 0.55 + 0.45 * t;
+        path.style.stroke = 'rgba(70,76,104,.5)';
+      } else {
+        path.style.fill = mix('#d6d5ff', '#8b8bf9', t);
+      }
 
       const c = centers[code] || (centers[code] = landCenter(path));
       const r = 3 + 4 * t;
