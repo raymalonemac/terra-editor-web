@@ -216,6 +216,11 @@
     </div>
 
     <div class="panel">
+      <div class="panel-head"><h2>Top cities</h2><span class="count" id="cityCount"></span></div>
+      <div id="cities"><div class="empty">Loading…</div></div>
+    </div>
+
+    <div class="panel">
       <div class="panel-head"><h2>Recent visits</h2><span class="count" id="count"></span></div>
       <div id="recent"><div class="empty">Loading…</div></div>
     </div>
@@ -224,7 +229,7 @@
   </div>
 
 <script>
-  /* Reads usage.csv from this repository. Columns: start,secs,country
+  /* Reads usage.csv from this repository. Columns: id,start,secs,country,region,city
      - start:   ISO 8601 timestamp of the visit
      - secs:    how long the visit lasted, in seconds
      - country: ISO 3166-1 alpha-2 code, or blank if unknown
@@ -292,6 +297,7 @@
     if (!rows.length) return [];
     const head = rows[0].map(h => h.trim().toLowerCase());
     const iStart = head.indexOf('start'), iSecs = head.indexOf('secs'), iCountry = head.indexOf('country');
+    const iRegion = head.indexOf('region'), iCity = head.indexOf('city');
     if (iStart < 0) throw new Error('usage.csv needs a "start" column');
     return rows.slice(1).map(r => {
       const start = (r[iStart] || '').trim();
@@ -301,13 +307,15 @@
       return {
         start: d.toISOString(),
         secs: isFinite(secs) && secs > 0 ? secs : 0,
-        country: iCountry >= 0 ? (r[iCountry] || '').trim().toUpperCase() : ''
+        country: iCountry >= 0 ? (r[iCountry] || '').trim().toUpperCase() : '',
+        region: iRegion >= 0 ? (r[iRegion] || '').trim() : '',
+        city: iCity >= 0 ? (r[iCity] || '').trim() : ''
       };
     }).filter(Boolean);
   }
 
   function summarise(visits) {
-    const byCountry = {};
+    const byCountry = {}, byCity = {};
     let totalSecs = 0, today = 0;
     const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
     visits.forEach(v => {
@@ -315,6 +323,10 @@
       if (new Date(v.start) >= midnight) today++;
       const cc = /^[A-Z]{2}$/.test(v.country) ? v.country : '';
       if (cc) byCountry[cc] = (byCountry[cc] || 0) + 1;
+      if (v.city) {
+        const k = v.city + '\u0000' + (v.region || '') + '\u0000' + cc;
+        byCity[k] = (byCity[k] || 0) + 1;
+      }
     });
     const countries = Object.keys(byCountry)
       .map(c => ({ country: c, visits: byCountry[c] }))
@@ -327,6 +339,10 @@
       countryCount: countries.length,
       mapCountries: byCountry,
       countries: countries,
+      cities: Object.keys(byCity).map(k => {
+        const p = k.split('\u0000');
+        return { city: p[0], region: p[1], country: p[2], visits: byCity[k] };
+      }).sort((a, b) => b.visits - a.visits).slice(0, 12),
       recent: visits.slice().sort((a, b) => new Date(b.start) - new Date(a.start)).slice(0, RECENT_LIMIT)
     };
   }
@@ -524,6 +540,20 @@
           </div>`).join('') + '</div>'
       : '<div class="empty">No visits yet</div>';
 
+    const citymax = Math.max(1, ...d.cities.map(c => c.visits));
+    $('cityCount').textContent = d.cities.length ? d.cities.length + (d.cities.length === 1 ? ' city' : ' cities') : '';
+    $('cities').innerHTML = d.cities.length
+      ? '<div class="clist">' + d.cities.map(c => `
+          <div class="crow">
+            <div class="flag">${flag(c.country)}</div>
+            <div>
+              <div class="cname">${c.city}${c.region ? ' · ' + c.region : ''}</div>
+              <div class="cbar"><i style="width:${Math.max(4, c.visits / citymax * 100)}%"></i></div>
+            </div>
+            <div class="cnum">${c.visits}</div>
+          </div>`).join('') + '</div>'
+      : '<div class="empty">No city data yet</div>';
+
     const max = Math.max(1, ...d.recent.map(v => v.secs));
     $('count').textContent = d.recent.length ? 'Last ' + d.recent.length : '';
     $('recent').innerHTML = d.recent.length
@@ -532,7 +562,7 @@
             <div class="when-wrap">
               <div class="flag">${flag(v.country)}</div>
               <div><div class="when">${fmtDate(v.start)}</div>
-                   <div class="ago">${cname(v.country)} · ${ago(v.start)}</div></div>
+                   <div class="ago">${v.city ? v.city + ', ' : ''}${cname(v.country)} · ${ago(v.start)}</div></div>
             </div>
             <div class="dur">
               <div class="bar"><i style="width:${Math.max(4, v.secs / max * 100)}%"></i></div>

@@ -17,16 +17,26 @@ const existing = fs.existsSync(PATH) ? parse(fs.readFileSync(PATH, 'utf8')) : { 
 const col = (head, name) => head.indexOf(name);
 const byId = new Map();
 
+// older rows have no region/city; they simply stay blank
+const pick = (head, r, id) => ({
+  id,
+  start: r[col(head, 'start')],
+  secs: Number(r[col(head, 'secs')]) || 0,
+  country: r[col(head, 'country')] || '',
+  region: col(head, 'region') >= 0 ? (r[col(head, 'region')] || '') : '',
+  city: col(head, 'city') >= 0 ? (r[col(head, 'city')] || '') : ''
+});
+
 // existing rows first, so a longer duration from the export can replace a shorter one
 for (const r of existing.rows) {
   const i = col(existing.head, 'id');
   const id = i >= 0 ? r[i] : r.join('|');
-  byId.set(id, { id, start: r[col(existing.head, 'start')], secs: Number(r[col(existing.head, 'secs')]) || 0, country: r[col(existing.head, 'country')] || '' });
+  byId.set(id, pick(existing.head, r, id));
 }
 for (const r of incoming.rows) {
   const id = r[col(incoming.head, 'id')];
   if (!id) continue;
-  const row = { id, start: r[col(incoming.head, 'start')], secs: Number(r[col(incoming.head, 'secs')]) || 0, country: r[col(incoming.head, 'country')] || '' };
+  const row = pick(incoming.head, r, id);
   const prev = byId.get(id);
   if (!prev || row.secs >= prev.secs) byId.set(id, row);
 }
@@ -34,9 +44,9 @@ for (const r of incoming.rows) {
 const out = [...byId.values()]
   .filter(r => r.start && !isNaN(new Date(r.start).getTime()))
   .sort((a, b) => a.start.localeCompare(b.start))
-  .map(r => [r.id, r.start, r.secs, r.country].join(','));
+  .map(r => [r.id, r.start, r.secs, r.country, r.region, r.city].join(','));
 
-const content = 'id,start,secs,country\n' + out.join('\n') + (out.length ? '\n' : '');
+const content = 'id,start,secs,country,region,city\n' + out.join('\n') + (out.length ? '\n' : '');
 const before = fs.existsSync(PATH) ? fs.readFileSync(PATH, 'utf8') : '';
 if (before === content) { console.log('no change'); process.exit(0); }
 fs.writeFileSync(PATH, content);
