@@ -23,17 +23,32 @@ jobs:
         env:
           WORKER: https://terra-editor-web.iraymalone.workers.dev
 
-      - name: Merge into usage.csv
-        run: node tools/merge-usage.js < export.csv && rm -f export.csv
-
-      - name: Commit if it changed
+      # Anything else may push to main while this runs, so rebase on what is there, redo the
+      # merge against it and try again rather than failing and losing the batch.
+      - name: Merge and commit
         run: |
-          if [ -n "$(git status --porcelain usage.csv)" ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3 4 5; do
+            git fetch origin "$GITHUB_REF_NAME"
+            git reset --hard "origin/$GITHUB_REF_NAME"
+            node tools/merge-usage.js < export.csv
+            if [ -z "$(git status --porcelain usage.csv)" ]; then
+              echo "nothing to commit"
+              exit 0
+            fi
             git add usage.csv
             git commit -m "Update usage data"
-            git push
-          else
-            echo "nothing to commit"
-          fi
+            if git push; then
+              echo "pushed on attempt $attempt"
+              exit 0
+            fi
+            echo "push rejected, retrying"
+            sleep $((attempt * 5))
+          done
+          echo "could not push after 5 attempts"
+          exit 1
+
+      - name: Clean up
+        if: always()
+        run: rm -f export.csv
