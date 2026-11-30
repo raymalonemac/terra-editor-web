@@ -33,6 +33,20 @@ export default {
       'Access-Control-Allow-Headers': 'Content-Type'
     };
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: head });
+
+    // Run the daily flush by hand: /?flush=<FLUSH_KEY>. Useful for testing without waiting
+    // for the cron. Does nothing unless FLUSH_KEY is set as a secret and matches.
+    const flushKey = new URL(request.url).searchParams.get('flush');
+    if (flushKey) {
+      if (!env.FLUSH_KEY || flushKey !== env.FLUSH_KEY) return new Response('no', { status: 403, headers: head });
+      try {
+        const n = await flush(env);
+        return new Response('flushed ' + n + ' visit(s)', { headers: head });
+      } catch (e) {
+        return new Response('flush failed: ' + e.message, { status: 500, headers: head });
+      }
+    }
+
     if (request.method !== 'POST') return new Response('ok', { headers: head });
 
     // only accept hits that claim to come from the site
@@ -77,7 +91,7 @@ async function flush(env) {
     keys.push(...page.keys.map(k => k.name));
     cursor = page.list_complete ? null : page.cursor;
   } while (cursor);
-  if (!keys.length) return;
+  if (!keys.length) return 0;
 
   const rows = [];
   for (const k of keys) {
@@ -88,7 +102,7 @@ async function flush(env) {
       rows.push([r.start, r.secs, r.country].join(','));
     } catch (e) {}
   }
-  if (!rows.length) return;
+  if (!rows.length) return 0;
   rows.sort();
 
   const api = (path, init = {}) => fetch('https://api.github.com/repos/' + REPO + '/contents/' + path, {
@@ -127,4 +141,5 @@ async function flush(env) {
 
   // only drop the buffer once the commit succeeded
   for (const k of keys) await env.VISITS.delete(k);
+  return rows.length;
 }
