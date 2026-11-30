@@ -13,7 +13,7 @@ compatibility_date = "2025-01-01"
 # Buffer of visits waiting to be written to usage.csv.
 [[kv_namespaces]]
 binding = "VISITS"
-id = "PASTE_YOUR_KV_NAMESPACE_ID"
+id = "30b411a4068b49dda1f85b846bc296c8"
 
 # Daily flush: appends buffered visits to usage.csv in one commit.
 [triggers]
