@@ -42,7 +42,9 @@ export default {
     let body = {};
     try { body = JSON.parse(await request.text()); } catch (e) {}
     const secs = Math.round(Math.min(86400, Math.max(0, Number(body.secs) || 0)));
-    if (secs < 2) return new Response('ok', { headers: head });
+    // the page only reports once someone has interacted and stayed a few seconds; this is the
+    // same floor on the server, so a direct POST cannot register a visit the page would not have
+    if (secs < 5) return new Response('ok', { headers: head });
 
     const cf = request.cf || {};
     const country = cf.country || '';
