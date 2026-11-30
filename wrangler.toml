@@ -1,0 +1,20 @@
+# Cloudflare Workers config for the visit collector in tools/cloudflare-worker.js.
+# Only the Worker is deployed from here; the website itself is served by GitHub Pages.
+#
+# Before the first deploy succeeds you must:
+#   1. Create a KV namespace and put its id below (Storage & Databases -> KV).
+#   2. Add the GITHUB_TOKEN secret in the Worker's settings - never in this file,
+#      which is public.
+
+name = "terra-usage"
+main = "tools/cloudflare-worker.js"
+compatibility_date = "2025-01-01"
+
+# Buffer of visits waiting to be written to usage.csv.
+[[kv_namespaces]]
+binding = "VISITS"
+id = "PASTE_YOUR_KV_NAMESPACE_ID"
+
+# Daily flush: appends buffered visits to usage.csv in one commit.
+[triggers]
+crons = ["0 4 * * *"]
