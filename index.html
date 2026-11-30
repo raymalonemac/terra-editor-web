@@ -2957,7 +2957,7 @@ setTimeout(() => { try { boardPicture(FINISHES[st.finish] || FINISHES.light); do
      No id, no cookie, no storage, nothing identifying leaves the page, and with ENDPOINT
      empty nothing is sent at all. */
   (function () {
-    const ENDPOINT = '';            // <- paste the Cloudflare Worker URL here
+    const ENDPOINT = 'https://terra-editor-web.iraymalone.workers.dev';
     if (!ENDPOINT || !navigator.sendBeacon) return;
     let shown = document.visibilityState === 'visible' ? Date.now() : 0;
     let visible = 0, sent = false;

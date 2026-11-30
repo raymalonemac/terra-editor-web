@@ -6,7 +6,7 @@
 #   2. Add the GITHUB_TOKEN secret in the Worker's settings - never in this file,
 #      which is public.
 
-name = "terra-usage"
+name = "terra-editor-web"   # must match the Worker Cloudflare deploys into
 main = "tools/cloudflare-worker.js"
 compatibility_date = "2025-01-01"
 
