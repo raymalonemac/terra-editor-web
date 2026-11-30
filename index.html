@@ -64,6 +64,13 @@ header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:16px
 .spacer{flex:1}
 .sm-only{display:none}
 .actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.langpick{flex:none;height:38px;padding:0 30px 0 12px;border-radius:12px;cursor:pointer;
+  font:700 15px var(--rune);letter-spacing:.06em;color:#f6e7c8;
+  border:1px solid rgba(190,140,50,.4);background-color:rgba(255,220,160,.06);
+  -webkit-appearance:none;appearance:none;background-repeat:no-repeat;background-position:right 10px center;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23c9a774' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E")}
+.langpick:hover{background-color:rgba(255,220,160,.12)}
+.langpick option{color:#2a1b0f;background:#efe0c2}
 
 /* buttons: carved wood & brass plates */
 .btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 15px;border-radius:12px;cursor:pointer;
@@ -665,6 +672,7 @@ body.playmode .finishes button.on,body.playmode.pale .finishes button.on{color:#
   </div>
   <div class="filechip" id="filechip"><span class="dot" id="fdot"></span><span class="nm" id="fname">No file loaded</span><span id="fstat"></span></div>
   <div class="spacer"></div>
+  <select id="langPick" class="langpick" aria-label="Language"></select>
   <div class="actions">
     <button class="btn icon ghost" id="bUndo" title="Undo (⌘Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg></button>
     <button class="btn icon ghost" id="bRedo" title="Redo (⇧⌘Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 000 10h3"/></svg></button>
@@ -3032,6 +3040,100 @@ setTimeout(() => { try { boardPicture(FINISHES[st.finish] || FINISHES.light); do
     addEventListener('pagehide', send);
     setTimeout(send, FIRST_REPORT_MS);
     setInterval(send, 60000);
+  })();
+</script>
+<script>
+  /* Interface language. The browser is asked first (navigator.languages), and the flag
+     picker overrides it; the choice is remembered per browser.
+
+     Translation happens on the rendered page rather than at every call site: the app
+     builds its DOM in hundreds of places, and rewriting those would risk the logic for
+     no gain. A string is only replaced when it matches a dictionary entry exactly, so
+     anything untranslated simply stays in English - as do the instrument's own terms:
+     preset names, algorithm names, scale names and the knob labels Sea and Sun. */
+  (function () {
+    const I18N = {"fr":{"Sound Editor":"Éditeur de sons","No file loaded":"Aucun fichier chargé","New preset":"Nouveau preset","Saved files":"Fichiers enregistrés","Save in browser":"Enregistrer dans le navigateur","Undo (⌘Z)":"Annuler (⌘Z)","Redo (⇧⌘Z)":"Rétablir (⇧⌘Z)","Full screen (F)":"Plein écran (F)","Buy a TERRA":"Acheter un TERRA","Create":"Créer","Play":"Jouer","Sound":"Son","Keyboard tuning":"Accord du clavier","Pitch shifter":"Transpositeur","Presets":"Presets","Inspector":"Inspecteur","Preset memory":"Mémoire de presets","Copy":"Copier","Paste":"Coller","Init":"Init","Clear":"Effacer","Start":"Début","Left hand":"Main gauche","Engine":"Moteur","Controls":"Contrôles","Character":"Caractère","Tuning":"Accord","Finish":"Fin","From Init":"Depuis Init","From a preset":"Depuis un preset","Start from this":"Partir de celui-ci","Reset to Init":"Réinitialiser","Synthesis algorithm":"Algorithme de synthèse","Variation":"Variation","Gyroscope sensitivity":"Sensibilité du gyroscope","Parametric sensors":"Capteurs paramétriques","Left-hand sensors A–D":"Capteurs main gauche A–D","Note release":"Relâche des notes","Param release":"Relâche des paramètres","Reverb":"Réverbération","Echo":"Écho","Drive":"Saturation","Detune":"Désaccord","Vibrato":"Vibrato","Mute":"Coupure","Polyphonic":"Polyphonique","Experimental":"Expérimental","Bass":"Basse","Solo":"Solo","Welcome":"Bienvenue","Welcome, sound shaper":"Bienvenue, sculpteur de sons","✦ Enter the workshop":"✦ Entrer dans l’atelier","Get the real TERRA":"Obtenir le vrai TERRA","Made with love, not by SOMA":"Fait avec amour, pas par SOMA","Those sounds are just sketches":"Ces sons ne sont que des esquisses","Presets only, no firmware":"Presets seulement, pas de firmware","Save your existing presets first!":"Sauvegardez d’abord vos presets !","Use at your own risk.":"À vos risques et périls.","Blank memory":"Mémoire vide","Open saved":"Ouvrir un enregistrement","Save to library":"Ajouter à la bibliothèque","Your saved sounds":"Vos sons enregistrés","No saved sounds yet.":"Aucun son enregistré.","Name this sound":"Nommer ce son","Preview":"Écouter","Search…":"Rechercher…","Root":"Fondamentale","Semitones":"Demi-tons","Micro":"Micro","Interval":"Intervalle","Reset micro":"Réinitialiser le micro","Apply scale":"Appliquer la gamme","Status":"État","Layout":"Disposition","Meaning":"Signification","Set":"Définir","Sensors":"Capteurs","Algorithm":"Algorithme","Hear its tuning":"Écouter son accord","Touch to hear":"Toucher pour écouter","Connect to MIDI":"Connexion MIDI","Tuning tools":"Outils d’accord","How to use this panel":"Comment utiliser ce panneau","File":"Fichier","Pitch bends & dives":"Pitch bends et chutes","Filter sweeps":"Balayages de filtre","Harmonics & bite":"Harmoniques et mordant","Wobble & motion":"Oscillation et mouvement","Rhythm & mutes":"Rythme et coupures","Space (reverb)":"Espace (réverbération)"},"es":{"Sound Editor":"Editor de sonido","No file loaded":"Ningún archivo cargado","New preset":"Nuevo preset","Saved files":"Archivos guardados","Save in browser":"Guardar en el navegador","Undo (⌘Z)":"Deshacer (⌘Z)","Redo (⇧⌘Z)":"Rehacer (⇧⌘Z)","Full screen (F)":"Pantalla completa (F)","Buy a TERRA":"Comprar un TERRA","Create":"Crear","Play":"Tocar","Sound":"Sonido","Keyboard tuning":"Afinación del teclado","Pitch shifter":"Transpositor","Presets":"Presets","Inspector":"Inspector","Preset memory":"Memoria de presets","Copy":"Copiar","Paste":"Pegar","Init":"Init","Clear":"Borrar","Start":"Inicio","Left hand":"Mano izquierda","Engine":"Motor","Controls":"Controles","Character":"Carácter","Tuning":"Afinación","Finish":"Fin","From Init":"Desde Init","From a preset":"Desde un preset","Start from this":"Partir de este","Reset to Init":"Restablecer a Init","Synthesis algorithm":"Algoritmo de síntesis","Variation":"Variación","Gyroscope sensitivity":"Sensibilidad del giroscopio","Parametric sensors":"Sensores paramétricos","Left-hand sensors A–D":"Sensores de mano izquierda A–D","Note release":"Relajación de notas","Param release":"Relajación de parámetros","Reverb":"Reverberación","Echo":"Eco","Drive":"Saturación","Detune":"Desafinación","Vibrato":"Vibrato","Mute":"Silencio","Polyphonic":"Polifónico","Experimental":"Experimental","Bass":"Bajo","Solo":"Solo","Welcome":"Bienvenido","Welcome, sound shaper":"Bienvenido, escultor de sonido","✦ Enter the workshop":"✦ Entrar en el taller","Get the real TERRA":"Consigue el TERRA real","Made with love, not by SOMA":"Hecho con cariño, no por SOMA","Those sounds are just sketches":"Estos sonidos son solo bocetos","Presets only, no firmware":"Solo presets, sin firmware","Save your existing presets first!":"¡Guarda primero tus presets!","Use at your own risk.":"Úsalo bajo tu responsabilidad.","Blank memory":"Memoria vacía","Open saved":"Abrir guardado","Save to library":"Guardar en la biblioteca","Your saved sounds":"Tus sonidos guardados","No saved sounds yet.":"Aún no hay sonidos guardados.","Name this sound":"Nombra este sonido","Preview":"Escuchar","Search…":"Buscar…","Root":"Fundamental","Semitones":"Semitonos","Micro":"Micro","Interval":"Intervalo","Reset micro":"Restablecer micro","Apply scale":"Aplicar escala","Status":"Estado","Layout":"Disposición","Meaning":"Significado","Set":"Definir","Sensors":"Sensores","Algorithm":"Algoritmo","Hear its tuning":"Escuchar su afinación","Touch to hear":"Toca para escuchar","Connect to MIDI":"Conectar a MIDI","Tuning tools":"Herramientas de afinación","How to use this panel":"Cómo usar este panel","File":"Archivo","Pitch bends & dives":"Bends y caídas","Filter sweeps":"Barridos de filtro","Harmonics & bite":"Armónicos y mordiente","Wobble & motion":"Oscilación y movimiento","Rhythm & mutes":"Ritmo y silencios","Space (reverb)":"Espacio (reverberación)"},"it":{"Sound Editor":"Editor di suoni","No file loaded":"Nessun file caricato","New preset":"Nuovo preset","Saved files":"File salvati","Save in browser":"Salva nel browser","Undo (⌘Z)":"Annulla (⌘Z)","Redo (⇧⌘Z)":"Ripeti (⇧⌘Z)","Full screen (F)":"Schermo intero (F)","Buy a TERRA":"Acquista un TERRA","Create":"Crea","Play":"Suona","Sound":"Suono","Keyboard tuning":"Accordatura della tastiera","Pitch shifter":"Trasposizione","Presets":"Preset","Inspector":"Ispettore","Preset memory":"Memoria preset","Copy":"Copia","Paste":"Incolla","Init":"Init","Clear":"Cancella","Start":"Inizio","Left hand":"Mano sinistra","Engine":"Motore","Controls":"Controlli","Character":"Carattere","Tuning":"Accordatura","Finish":"Fine","From Init":"Da Init","From a preset":"Da un preset","Start from this":"Parti da questo","Reset to Init":"Ripristina a Init","Synthesis algorithm":"Algoritmo di sintesi","Variation":"Variazione","Gyroscope sensitivity":"Sensibilità del giroscopio","Parametric sensors":"Sensori parametrici","Left-hand sensors A–D":"Sensori mano sinistra A–D","Note release":"Rilascio delle note","Param release":"Rilascio dei parametri","Reverb":"Riverbero","Echo":"Eco","Drive":"Saturazione","Detune":"Scordatura","Vibrato":"Vibrato","Mute":"Silenzia","Polyphonic":"Polifonico","Experimental":"Sperimentale","Bass":"Basso","Solo":"Solo","Welcome":"Benvenuto","Welcome, sound shaper":"Benvenuto, scultore di suoni","✦ Enter the workshop":"✦ Entra nel laboratorio","Get the real TERRA":"Prendi il vero TERRA","Made with love, not by SOMA":"Fatto con amore, non da SOMA","Those sounds are just sketches":"Questi suoni sono solo abbozzi","Presets only, no firmware":"Solo preset, nessun firmware","Save your existing presets first!":"Salva prima i tuoi preset!","Use at your own risk.":"Usalo a tuo rischio.","Blank memory":"Memoria vuota","Open saved":"Apri salvati","Save to library":"Salva nella libreria","Your saved sounds":"I tuoi suoni salvati","No saved sounds yet.":"Nessun suono salvato.","Name this sound":"Dai un nome a questo suono","Preview":"Ascolta","Search…":"Cerca…","Root":"Fondamentale","Semitones":"Semitoni","Micro":"Micro","Interval":"Intervallo","Reset micro":"Azzera micro","Apply scale":"Applica scala","Status":"Stato","Layout":"Disposizione","Meaning":"Significato","Set":"Imposta","Sensors":"Sensori","Algorithm":"Algoritmo","Hear its tuning":"Ascolta la sua accordatura","Touch to hear":"Tocca per ascoltare","Connect to MIDI":"Connetti al MIDI","Tuning tools":"Strumenti di accordatura","How to use this panel":"Come usare questo pannello","File":"File","Pitch bends & dives":"Bend e cadute","Filter sweeps":"Spazzate di filtro","Harmonics & bite":"Armonici e mordente","Wobble & motion":"Oscillazione e movimento","Rhythm & mutes":"Ritmo e silenzi","Space (reverb)":"Spazio (riverbero)"},"pl":{"Sound Editor":"Edytor brzmień","No file loaded":"Nie wczytano pliku","New preset":"Nowy preset","Saved files":"Zapisane pliki","Save in browser":"Zapisz w przeglądarce","Undo (⌘Z)":"Cofnij (⌘Z)","Redo (⇧⌘Z)":"Ponów (⇧⌘Z)","Full screen (F)":"Pełny ekran (F)","Buy a TERRA":"Kup TERRA","Create":"Twórz","Play":"Graj","Sound":"Brzmienie","Keyboard tuning":"Strojenie klawiatury","Pitch shifter":"Transpozycja","Presets":"Presety","Inspector":"Inspektor","Preset memory":"Pamięć presetów","Copy":"Kopiuj","Paste":"Wklej","Init":"Init","Clear":"Wyczyść","Start":"Początek","Left hand":"Lewa ręka","Engine":"Silnik","Controls":"Kontrolki","Character":"Charakter","Tuning":"Strojenie","Finish":"Koniec","From Init":"Od Init","From a preset":"Z presetu","Start from this":"Zacznij od tego","Reset to Init":"Przywróć Init","Synthesis algorithm":"Algorytm syntezy","Variation":"Wariacja","Gyroscope sensitivity":"Czułość żyroskopu","Parametric sensors":"Czujniki parametryczne","Left-hand sensors A–D":"Czujniki lewej ręki A–D","Note release":"Wybrzmienie dźwięku","Param release":"Wybrzmienie parametrów","Reverb":"Pogłos","Echo":"Echo","Drive":"Przester","Detune":"Rozstrojenie","Vibrato":"Vibrato","Mute":"Wyciszenie","Polyphonic":"Polifoniczny","Experimental":"Eksperymentalny","Bass":"Bas","Solo":"Solo","Welcome":"Witaj","Welcome, sound shaper":"Witaj, rzeźbiarzu dźwięku","✦ Enter the workshop":"✦ Wejdź do warsztatu","Get the real TERRA":"Zdobądź prawdziwą TERRA","Made with love, not by SOMA":"Zrobione z miłości, nie przez SOMA","Those sounds are just sketches":"Te brzmienia to tylko szkice","Presets only, no firmware":"Tylko presety, bez firmware","Save your existing presets first!":"Najpierw zapisz swoje presety!","Use at your own risk.":"Używasz na własną odpowiedzialność.","Blank memory":"Pusta pamięć","Open saved":"Otwórz zapisane","Save to library":"Zapisz w bibliotece","Your saved sounds":"Twoje zapisane brzmienia","No saved sounds yet.":"Brak zapisanych brzmień.","Name this sound":"Nazwij to brzmienie","Preview":"Posłuchaj","Search…":"Szukaj…","Root":"Tonika","Semitones":"Półtony","Micro":"Mikro","Interval":"Interwał","Reset micro":"Zeruj mikro","Apply scale":"Zastosuj skalę","Status":"Stan","Layout":"Układ","Meaning":"Znaczenie","Set":"Ustaw","Sensors":"Czujniki","Algorithm":"Algorytm","Hear its tuning":"Posłuchaj strojenia","Touch to hear":"Dotknij, by usłyszeć","Connect to MIDI":"Połącz z MIDI","Tuning tools":"Narzędzia strojenia","How to use this panel":"Jak używać tego panelu","File":"Plik","Pitch bends & dives":"Zmiany wysokości","Filter sweeps":"Przeloty filtra","Harmonics & bite":"Harmoniczne i ostrość","Wobble & motion":"Falowanie i ruch","Rhythm & mutes":"Rytm i wyciszenia","Space (reverb)":"Przestrzeń (pogłos)"},"fi":{"Sound Editor":"Ääniedit","No file loaded":"Ei tiedostoa ladattuna","New preset":"Uusi presetti","Saved files":"Tallennetut tiedostot","Save in browser":"Tallenna selaimeen","Undo (⌘Z)":"Kumoa (⌘Z)","Redo (⇧⌘Z)":"Tee uudelleen (⇧⌘Z)","Full screen (F)":"Koko näyttö (F)","Buy a TERRA":"Osta TERRA","Create":"Luo","Play":"Soita","Sound":"Ääni","Keyboard tuning":"Koskettimiston viritys","Pitch shifter":"Sävelensiirto","Presets":"Presetit","Inspector":"Tarkastin","Preset memory":"Presettimuisti","Copy":"Kopioi","Paste":"Liitä","Init":"Init","Clear":"Tyhjennä","Start":"Alku","Left hand":"Vasen käsi","Engine":"Moottori","Controls":"Säätimet","Character":"Luonne","Tuning":"Viritys","Finish":"Valmis","From Init":"Initistä","From a preset":"Presetistä","Start from this":"Aloita tästä","Reset to Init":"Palauta Init","Synthesis algorithm":"Synteesialgoritmi","Variation":"Variaatio","Gyroscope sensitivity":"Gyroskoopin herkkyys","Parametric sensors":"Parametriset anturit","Left-hand sensors A–D":"Vasemman käden anturit A–D","Note release":"Nuotin vaimennus","Param release":"Parametrin vaimennus","Reverb":"Kaiku","Echo":"Toisto","Drive":"Säröytys","Detune":"Epävire","Vibrato":"Vibrato","Mute":"Vaimennus","Polyphonic":"Polyfoninen","Experimental":"Kokeellinen","Bass":"Basso","Solo":"Soolo","Welcome":"Tervetuloa","Welcome, sound shaper":"Tervetuloa, äänenveistäjä","✦ Enter the workshop":"✦ Astu pajaan","Get the real TERRA":"Hanki oikea TERRA","Made with love, not by SOMA":"Tehty rakkaudella, ei SOMAn toimesta","Those sounds are just sketches":"Nämä äänet ovat vain luonnoksia","Presets only, no firmware":"Vain presetit, ei laiteohjelmistoa","Save your existing presets first!":"Tallenna ensin omat presettisi!","Use at your own risk.":"Käytät omalla vastuullasi.","Blank memory":"Tyhjä muisti","Open saved":"Avaa tallennettu","Save to library":"Tallenna kirjastoon","Your saved sounds":"Tallennetut äänesi","No saved sounds yet.":"Ei tallennettuja ääniä.","Name this sound":"Nimeä tämä ääni","Preview":"Kuuntele","Search…":"Hae…","Root":"Perussävel","Semitones":"Puolisävelaskeleet","Micro":"Mikro","Interval":"Intervalli","Reset micro":"Nollaa mikro","Apply scale":"Käytä asteikkoa","Status":"Tila","Layout":"Asettelu","Meaning":"Merkitys","Set":"Aseta","Sensors":"Anturit","Algorithm":"Algoritmi","Hear its tuning":"Kuuntele viritys","Touch to hear":"Kosketa kuullaksesi","Connect to MIDI":"Yhdistä MIDIin","Tuning tools":"Viritystyökalut","How to use this panel":"Näin käytät tätä paneelia","File":"Tiedosto","Pitch bends & dives":"Sävelen taivutukset","Filter sweeps":"Suodinpyyhkäisyt","Harmonics & bite":"Yläsävelet ja purevuus","Wobble & motion":"Huojunta ja liike","Rhythm & mutes":"Rytmi ja vaimennukset","Space (reverb)":"Tila (kaiku)"},"ru":{"Sound Editor":"Редактор звука","No file loaded":"Файл не загружен","New preset":"Новый пресет","Saved files":"Сохранённые файлы","Save in browser":"Сохранить в браузере","Undo (⌘Z)":"Отменить (⌘Z)","Redo (⇧⌘Z)":"Вернуть (⇧⌘Z)","Full screen (F)":"Во весь экран (F)","Buy a TERRA":"Купить TERRA","Create":"Создать","Play":"Играть","Sound":"Звук","Keyboard tuning":"Настройка клавиатуры","Pitch shifter":"Транспонирование","Presets":"Пресеты","Inspector":"Инспектор","Preset memory":"Память пресетов","Copy":"Копировать","Paste":"Вставить","Init":"Init","Clear":"Очистить","Start":"Начало","Left hand":"Левая рука","Engine":"Движок","Controls":"Управление","Character":"Характер","Tuning":"Строй","Finish":"Готово","From Init":"От Init","From a preset":"Из пресета","Start from this":"Начать с него","Reset to Init":"Сбросить к Init","Synthesis algorithm":"Алгоритм синтеза","Variation":"Вариация","Gyroscope sensitivity":"Чувствительность гироскопа","Parametric sensors":"Параметрические датчики","Left-hand sensors A–D":"Датчики левой руки A–D","Note release":"Затухание ноты","Param release":"Затухание параметров","Reverb":"Реверберация","Echo":"Эхо","Drive":"Перегрузка","Detune":"Расстройка","Vibrato":"Вибрато","Mute":"Приглушение","Polyphonic":"Полифонический","Experimental":"Экспериментальный","Bass":"Бас","Solo":"Соло","Welcome":"Добро пожаловать","Welcome, sound shaper":"Добро пожаловать, ваятель звука","✦ Enter the workshop":"✦ Войти в мастерскую","Get the real TERRA":"Купить настоящую TERRA","Made with love, not by SOMA":"Сделано с любовью, но не SOMA","Those sounds are just sketches":"Эти звуки — лишь наброски","Presets only, no firmware":"Только пресеты, без прошивки","Save your existing presets first!":"Сначала сохраните свои пресеты!","Use at your own risk.":"На ваш страх и риск.","Blank memory":"Пустая память","Open saved":"Открыть сохранённое","Save to library":"Сохранить в библиотеку","Your saved sounds":"Ваши сохранённые звуки","No saved sounds yet.":"Пока нет сохранённых звуков.","Name this sound":"Назовите этот звук","Preview":"Прослушать","Search…":"Поиск…","Root":"Основной тон","Semitones":"Полутона","Micro":"Микро","Interval":"Интервал","Reset micro":"Сбросить микро","Apply scale":"Применить лад","Status":"Состояние","Layout":"Раскладка","Meaning":"Значение","Set":"Задать","Sensors":"Датчики","Algorithm":"Алгоритм","Hear its tuning":"Послушать строй","Touch to hear":"Коснитесь, чтобы услышать","Connect to MIDI":"Подключить MIDI","Tuning tools":"Инструменты строя","How to use this panel":"Как пользоваться этой панелью","File":"Файл","Pitch bends & dives":"Изгибы высоты","Filter sweeps":"Свипы фильтра","Harmonics & bite":"Гармоники и резкость","Wobble & motion":"Качание и движение","Rhythm & mutes":"Ритм и приглушения","Space (reverb)":"Пространство (реверберация)"}};
+    const LANGS = [
+      ['en', '🇬🇧', 'English'],
+      ['fr', '🇫🇷', 'Fran\u00e7ais'],
+      ['es', '🇪🇸', 'Espa\u00f1ol'],
+      ['it', '🇮🇹', 'Italiano'],
+      ['pl', '🇵🇱', 'Polski'],
+      ['fi', '🇫🇮', 'Suomi'],
+      ['ru', '🇷🇺', '\u0420\u0443\u0441\u0441\u043a\u0438\u0439']
+    ];
+    const KEY = 'terra.lang';
+
+    function detect() {
+      const want = navigator.languages && navigator.languages.length
+        ? navigator.languages : [navigator.language || 'en'];
+      for (const l of want) {
+        const c = String(l).slice(0, 2).toLowerCase();
+        if (I18N[c]) return c;
+      }
+      return 'en';
+    }
+
+    let lang = 'en';
+    try { lang = localStorage.getItem(KEY) || detect(); } catch (e) { lang = detect(); }
+    if (lang !== 'en' && !I18N[lang]) lang = 'en';
+
+    const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'OPTION', 'SELECT', 'INPUT']);
+    let busy = false;
+
+    function apply(root) {
+      const d = I18N[lang];
+      if (!d) return;
+      const walk = node => {
+        if (node.nodeType === 3) {
+          const raw = node.nodeValue;
+          const key = raw.trim();
+          if (!key) return;
+          if (d[key]) { node.nodeValue = raw.replace(key, d[key]); return; }
+          // labels often carry a leading glyph, as in "✦ Create": keep it, translate the rest
+          const m = key.match(/^([^\p{L}\p{N}]+\s*)(.+)$/u);
+          if (m && d[m[2]]) node.nodeValue = raw.replace(key, m[1] + d[m[2]]);
+          return;
+        }
+        if (node.nodeType !== 1 || SKIP.has(node.tagName) || node.id === 'langPick') return;
+        for (const a of ['title', 'aria-label', 'placeholder']) {
+          const v = node.getAttribute && node.getAttribute(a);
+          if (v && d[v.trim()]) node.setAttribute(a, d[v.trim()]);
+        }
+        node.childNodes.forEach(walk);
+      };
+      walk(root);
+    }
+
+    function refresh() {
+      if (busy) return;
+      busy = true;
+      try { apply(document.body); } finally { busy = false; }
+    }
+
+    // the app re-renders whole panels, so follow the DOM rather than hooking each render
+    let queued = false;
+    new MutationObserver(() => {
+      if (busy || queued) return;
+      queued = true;
+      requestAnimationFrame(() => { queued = false; refresh(); });
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+
+    const sel = document.getElementById('langPick');
+    if (sel) {
+      sel.innerHTML = LANGS.map(([c, f, nm]) =>
+        '<option value="' + c + '"' + (c === lang ? ' selected' : '') + '>' + f + '  ' + nm + '</option>').join('');
+      sel.addEventListener('change', e => {
+        lang = e.target.value;
+        try { localStorage.setItem(KEY, lang); } catch (err) {}
+        document.documentElement.lang = lang;
+        // English is the source text, so going back to it needs a clean render
+        location.reload();
+      });
+    }
+
+    document.documentElement.lang = lang;
+    if (lang !== 'en') refresh();
   })();
 </script>
 </body>
