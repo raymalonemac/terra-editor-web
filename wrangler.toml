@@ -20,5 +20,13 @@ binding = "VISITS"
 id = "30b411a4068b49dda1f85b846bc296c8"
 
 # Daily flush: appends buffered visits to usage.csv in one commit.
+# The flush key lives in the account Secrets Store; bound here under the name the Worker
+# reads. GITHUB_TOKEN is not bound yet - add it as a Worker secret, or as another store
+# secret bound the same way, or every flush fails.
+[[secrets_store_secrets]]
+binding = "FLUSH_KEY"
+store_id = "314ff0ba31874142989ac0022c12c54c"
+secret_name = "terra"
+
 [triggers]
 crons = ["0 4 * * *"]
