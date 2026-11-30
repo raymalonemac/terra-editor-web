@@ -1,0 +1,124 @@
+/**
+ * Visit collector for the TERRA editor.
+ *
+ * Runs on Cloudflare Workers, not in the page. The browser posts how long a visit lasted;
+ * this stamps the country (Cloudflare knows it from the edge, so no IP lookup service is
+ * involved) and buffers the row in KV. A daily cron appends the buffered rows to usage.csv
+ * in the repository and clears them, so there is one commit a day rather than one per visit.
+ *
+ * Setup:
+ *   1. Create a Worker and paste this in.
+ *   2. Create a KV namespace and bind it as  VISITS.
+ *   3. Add secrets:  GITHUB_TOKEN  (fine-grained, this repo only, Contents: read and write)
+ *   4. Add a Cron Trigger, e.g.  0 4 * * *
+ *   5. Put the Worker's URL into ENDPOINT in index.html.
+ *
+ * Nothing identifying is stored: no id, no cookie, no IP, no user agent. A row is a
+ * timestamp, a duration and a two-letter country code.
+ */
+
+const REPO = 'raymalonemac/terra-editor-web';
+const BRANCH = 'main';
+const PATH = 'usage.csv';
+const ALLOWED_ORIGINS = [
+  'https://raymalonemac.github.io'
+];
+
+export default {
+  async fetch(request, env) {
+    const origin = request.headers.get('Origin') || '';
+    const head = {
+      'Access-Control-Allow-Origin': ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type'
+    };
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: head });
+    if (request.method !== 'POST') return new Response('ok', { headers: head });
+
+    // only accept hits that claim to come from the site
+    if (origin && !ALLOWED_ORIGINS.includes(origin)) {
+      return new Response('no', { status: 403, headers: head });
+    }
+
+    let body = {};
+    try { body = JSON.parse(await request.text()); } catch (e) {}
+    const secs = Math.round(Math.min(86400, Math.max(0, Number(body.secs) || 0)));
+    if (secs < 2) return new Response('ok', { headers: head });   // ignore instant bounces
+
+    const country = (request.cf && request.cf.country) || '';
+    const row = {
+      start: new Date(Date.now() - secs * 1000).toISOString(),
+      secs,
+      country: /^[A-Z]{2}$/.test(country) ? country : ''
+    };
+    // one key per visit; they are removed once flushed, and expire on their own if a flush fails
+    await env.VISITS.put('v:' + Date.now() + ':' + crypto.randomUUID(), JSON.stringify(row),
+      { expirationTtl: 60 * 60 * 24 * 60 });
+
+    return new Response('ok', { headers: head });
+  },
+
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(flush(env));
+  }
+};
+
+async function flush(env) {
+  const keys = [];
+  let cursor;
+  do {
+    const page = await env.VISITS.list({ prefix: 'v:', cursor });
+    keys.push(...page.keys.map(k => k.name));
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor);
+  if (!keys.length) return;
+
+  const rows = [];
+  for (const k of keys) {
+    const v = await env.VISITS.get(k);
+    if (!v) continue;
+    try {
+      const r = JSON.parse(v);
+      rows.push([r.start, r.secs, r.country].join(','));
+    } catch (e) {}
+  }
+  if (!rows.length) return;
+  rows.sort();
+
+  const api = (path, init = {}) => fetch('https://api.github.com/repos/' + REPO + '/contents/' + path, {
+    ...init,
+    headers: {
+      Authorization: 'Bearer ' + env.GITHUB_TOKEN,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'terra-usage-worker',
+      ...(init.headers || {})
+    }
+  });
+
+  const get = await api(PATH + '?ref=' + BRANCH);
+  let sha = null, existing = 'start,secs,country\n';
+  if (get.status === 200) {
+    const cur = await get.json();
+    sha = cur.sha;
+    existing = atob(cur.content.replace(/\n/g, ''));
+    if (!existing.endsWith('\n')) existing += '\n';
+  } else if (get.status !== 404) {
+    throw new Error('GitHub GET ' + get.status);
+  }
+
+  const content = existing + rows.join('\n') + '\n';
+  const put = await api(PATH, {
+    method: 'PUT',
+    body: JSON.stringify({
+      message: 'Add ' + rows.length + ' visit' + (rows.length === 1 ? '' : 's'),
+      content: btoa(unescape(encodeURIComponent(content))),
+      branch: BRANCH,
+      ...(sha ? { sha } : {})
+    })
+  });
+  if (!put.ok) throw new Error('GitHub PUT ' + put.status + ' ' + (await put.text()).slice(0, 200));
+
+  // only drop the buffer once the commit succeeded
+  for (const k of keys) await env.VISITS.delete(k);
+}

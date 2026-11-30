@@ -2950,5 +2950,35 @@ showWelcome();
 setTimeout(() => { try { boardPicture(FINISHES[st.finish] || FINISHES.light); domePicture(false); domePicture(true); knobPicture(); } catch (e) {} }, 800);
 })();
 </script>
+<script>
+  /* Visit counter. Posts one number - how many seconds this tab was actually visible - to a
+     Cloudflare Worker when the visit ends. The Worker stamps the country at the edge and
+     buffers the row; a daily job appends it to usage.csv, which stats.html reads.
+     No id, no cookie, no storage, nothing identifying leaves the page, and with ENDPOINT
+     empty nothing is sent at all. */
+  (function () {
+    const ENDPOINT = '';            // <- paste the Cloudflare Worker URL here
+    if (!ENDPOINT || !navigator.sendBeacon) return;
+    let shown = document.visibilityState === 'visible' ? Date.now() : 0;
+    let visible = 0, sent = false;
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { if (shown) { visible += Date.now() - shown; shown = 0; } }
+      else if (!shown) shown = Date.now();
+    });
+    const flush = () => {
+      if (sent) return;
+      if (shown) { visible += Date.now() - shown; shown = 0; }
+      const secs = Math.round(visible / 1000);
+      if (secs < 2) return;
+      sent = true;
+      try {
+        navigator.sendBeacon(ENDPOINT,
+          new Blob([JSON.stringify({ secs: secs })], { type: 'text/plain;charset=UTF-8' }));
+      } catch (e) {}
+    };
+    addEventListener('pagehide', flush);
+    addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+  })();
+</script>
 </body>
 </html>
