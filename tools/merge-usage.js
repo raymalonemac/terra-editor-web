@@ -24,7 +24,9 @@ const pick = (head, r, id) => ({
   secs: Number(r[col(head, 'secs')]) || 0,
   country: r[col(head, 'country')] || '',
   region: col(head, 'region') >= 0 ? (r[col(head, 'region')] || '') : '',
-  city: col(head, 'city') >= 0 ? (r[col(head, 'city')] || '') : ''
+  city: col(head, 'city') >= 0 ? (r[col(head, 'city')] || '') : '',
+  lat: col(head, 'lat') >= 0 ? (r[col(head, 'lat')] || '') : '',
+  lon: col(head, 'lon') >= 0 ? (r[col(head, 'lon')] || '') : ''
 });
 
 // existing rows first, so a longer duration from the export can replace a shorter one
@@ -44,9 +46,9 @@ for (const r of incoming.rows) {
 const out = [...byId.values()]
   .filter(r => r.start && !isNaN(new Date(r.start).getTime()))
   .sort((a, b) => a.start.localeCompare(b.start))
-  .map(r => [r.id, r.start, r.secs, r.country, r.region, r.city].join(','));
+  .map(r => [r.id, r.start, r.secs, r.country, r.region, r.city, r.lat, r.lon].join(','));
 
-const content = 'id,start,secs,country,region,city\n' + out.join('\n') + (out.length ? '\n' : '');
+const content = 'id,start,secs,country,region,city,lat,lon\n' + out.join('\n') + (out.length ? '\n' : '');
 const before = fs.existsSync(PATH) ? fs.readFileSync(PATH, 'utf8') : '';
 if (before === content) { console.log('no change'); process.exit(0); }
 fs.writeFileSync(PATH, content);

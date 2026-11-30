@@ -13,7 +13,9 @@
  * Setup: create a KV namespace, bind it as VISITS, deploy. That is all.
  *
  * Nothing identifying is stored: no cookie, no IP, no user agent. A row is a visit id, a
- * timestamp, a duration and the city, region and country Cloudflare resolves at the edge.
+ * timestamp, a duration and the city, region, country and approximate coordinates that
+ * Cloudflare resolves at the edge. The coordinates are the city's, rounded to two decimals
+ * (about a kilometre), and are only there to place a pin on the map.
  * The location comes from the edge itself, so no address is looked up or kept. Rows expire
  * after 60 days.
  */
@@ -45,6 +47,7 @@ export default {
     const cf = request.cf || {};
     const country = cf.country || '';
     // commas and quotes would break the plain CSV the export writes, so strip them here
+    const round2 = v => { const x = Number(v); return isFinite(x) ? Math.round(x * 100) / 100 : ''; };
     const clean = v => String(v || '').replace(/["',\r\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
     const id = String(body.id || '').replace(/[^a-zA-Z0-9-]/g, '').slice(0, 40)
       || (Date.now() + '-' + crypto.randomUUID());
@@ -60,7 +63,9 @@ export default {
       secs,
       country: /^[A-Z]{2}$/.test(country) ? country : '',
       region: clean(cf.region),
-      city: clean(cf.city)
+      city: clean(cf.city),
+      lat: round2(cf.latitude),
+      lon: round2(cf.longitude)
     }), { expirationTtl: TTL_SECONDS });
 
     return new Response('ok', { headers: head });
@@ -77,13 +82,14 @@ async function exportCsv(env, head) {
       if (!v) continue;
       try {
         const r = JSON.parse(v);
-        rows.push([k.name.slice(2), r.start, r.secs, r.country || '', r.region || '', r.city || ''].join(','));
+        rows.push([k.name.slice(2), r.start, r.secs, r.country || '', r.region || '', r.city || '',
+          r.lat === undefined ? '' : r.lat, r.lon === undefined ? '' : r.lon].join(','));
       } catch (e) {}
     }
     cursor = page.list_complete ? null : page.cursor;
   } while (cursor);
   rows.sort((a, b) => a.split(',')[1].localeCompare(b.split(',')[1]));
-  return new Response('id,start,secs,country,region,city\n' + rows.join('\n') + (rows.length ? '\n' : ''), {
+  return new Response('id,start,secs,country,region,city,lat,lon\n' + rows.join('\n') + (rows.length ? '\n' : ''), {
     headers: { ...head, 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'no-store' }
   });
 }

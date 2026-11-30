@@ -135,17 +135,6 @@
     body.app-fs { padding-top: calc(40px + env(safe-area-inset-top)); }
     body.app-fs header { flex-direction: column; align-items: center; text-align: center; }
     #appFsBtn[hidden] { display: none; }
-    .pin { pointer-events: none; }
-    .pin .core { fill: var(--accent); stroke: #fff; stroke-width: 1.4; }
-    .pin .pulse {
-      fill: var(--accent-2); opacity: .4;
-      transform-box: fill-box; transform-origin: center;
-      animation: ping 2.2s ease-out infinite;
-    }
-    @keyframes ping {
-      from { transform: scale(1); opacity: .45; }
-      to   { transform: scale(2.8); opacity: 0; }
-    }
     .jvm-tooltip {
       background: var(--text) !important; color: #fff !important;
       font-family: Inter, -apple-system, sans-serif !important; font-size: 13px !important;
@@ -298,6 +287,7 @@
     const head = rows[0].map(h => h.trim().toLowerCase());
     const iStart = head.indexOf('start'), iSecs = head.indexOf('secs'), iCountry = head.indexOf('country');
     const iRegion = head.indexOf('region'), iCity = head.indexOf('city');
+    const iLat = head.indexOf('lat'), iLon = head.indexOf('lon');
     if (iStart < 0) throw new Error('usage.csv needs a "start" column');
     return rows.slice(1).map(r => {
       const start = (r[iStart] || '').trim();
@@ -309,7 +299,9 @@
         secs: isFinite(secs) && secs > 0 ? secs : 0,
         country: iCountry >= 0 ? (r[iCountry] || '').trim().toUpperCase() : '',
         region: iRegion >= 0 ? (r[iRegion] || '').trim() : '',
-        city: iCity >= 0 ? (r[iCity] || '').trim() : ''
+        city: iCity >= 0 ? (r[iCity] || '').trim() : '',
+        lat: iLat >= 0 ? Number(r[iLat]) : NaN,
+        lon: iLon >= 0 ? Number(r[iLon]) : NaN
       };
     }).filter(Boolean);
   }
@@ -325,7 +317,9 @@
       if (cc) byCountry[cc] = (byCountry[cc] || 0) + 1;
       if (v.city) {
         const k = v.city + '\u0000' + (v.region || '') + '\u0000' + cc;
-        byCity[k] = (byCity[k] || 0) + 1;
+        if (!byCity[k]) byCity[k] = { visits: 0, lat: NaN, lon: NaN };
+        byCity[k].visits++;
+        if (isFinite(v.lat) && isFinite(v.lon)) { byCity[k].lat = v.lat; byCity[k].lon = v.lon; }
       }
     });
     const countries = Object.keys(byCountry)
@@ -341,86 +335,84 @@
       countries: countries,
       cities: Object.keys(byCity).map(k => {
         const p = k.split('\u0000');
-        return { city: p[0], region: p[1], country: p[2], visits: byCity[k] };
-      }).sort((a, b) => b.visits - a.visits).slice(0, 12),
+        return { city: p[0], region: p[1], country: p[2], visits: byCity[k].visits,
+                 lat: byCity[k].lat, lon: byCity[k].lon };
+      }).sort((a, b) => b.visits - a.visits),
       recent: visits.slice().sort((a, b) => new Date(b.start) - new Date(a.start)).slice(0, RECENT_LIMIT)
     };
   }
 
   /* ── World map ─────────────────────────────────────────── */
   const SVGNS = 'http://www.w3.org/2000/svg';
-  let map = null, mapData = {};
-  const centers = {};
+  let map = null, mapData = {}, cityData = [];
 
-  // Flag colours, read from the country's emoji once and cached. Avoids carrying a colour
-  // table for 200 countries; where emoji do not render as flags this returns null and the
-  // map falls back to the plain tint.
-  const flagPaint = {};
-  function flagColors(cc) {
-    if (cc in flagPaint) return flagPaint[cc];
-    let res = null;
+  // The country's own flag, drawn from its emoji and trimmed to the flag itself, cached as an
+  // image. This is the real flag artwork rather than an approximation of its colours. Where
+  // emoji do not render as flags this returns null and the country keeps the plain tint.
+  const flagImg = {};
+  function flagImage(cc) {
+    if (cc in flagImg) return flagImg[cc];
+    let url = null;
     try {
+      const S = 320;
       const c = document.createElement('canvas');
-      c.width = c.height = 40;
+      c.width = Math.round(S * 1.6);
+      c.height = S;
       const x = c.getContext('2d', { willReadFrequently: true });
-      x.font = '34px "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Emoji", system-ui, sans-serif';
-      x.textBaseline = 'top';
-      x.fillText(flag(cc), 2, 2);
-      const d = x.getImageData(0, 0, 40, 40).data;
-      const tally = {};
-      let opaque = 0;
-      for (let i = 0; i < d.length; i += 4) {
-        if (d[i + 3] < 200) continue;
-        opaque++;
-        const k = ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4);
-        tally[k] = (tally[k] || 0) + 1;
+      x.font = Math.round(S * 0.92) + 'px "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Emoji", system-ui, sans-serif';
+      x.textBaseline = 'middle';
+      x.textAlign = 'center';
+      x.fillText(flag(cc), c.width / 2, c.height / 2);
+
+      // trim to the opaque area, so the flag fills the country instead of floating in padding
+      const d = x.getImageData(0, 0, c.width, c.height).data;
+      let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1, opaque = 0;
+      for (let py = 0; py < c.height; py++) {
+        for (let px = 0; px < c.width; px++) {
+          if (d[(py * c.width + px) * 4 + 3] < 200) continue;
+          opaque++;
+          if (px < x0) x0 = px;
+          if (px > x1) x1 = px;
+          if (py < y0) y0 = py;
+          if (py > y1) y1 = py;
+        }
       }
-      if (opaque > 200) {
-        let top = Object.keys(tally).sort((a, b) => tally[b] - tally[a]).slice(0, 4).map(k => {
-          k = +k;
-          const ch = v => v * 17;
-          const rgb = [ch((k >> 8) & 15), ch((k >> 4) & 15), ch(k & 15)];
-          return { rgb, lum: (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255 };
-        });
-        // the map is light, so a white-dominated flag would be invisible: keep white only
-        // when the flag has nothing else
-        const vivid = top.filter(c => c.lum < 0.86);
-        if (vivid.length) top = vivid;
-        top = top.slice(0, 3);
-        if (top.length) res = top.map(c => 'rgb(' + c.rgb.join(',') + ')');
+      if (opaque > 500 && x1 > x0 && y1 > y0) {
+        const t = document.createElement('canvas');
+        t.width = x1 - x0 + 1;
+        t.height = y1 - y0 + 1;
+        t.getContext('2d').drawImage(c, x0, y0, t.width, t.height, 0, 0, t.width, t.height);
+        url = t.toDataURL('image/png');
       }
     } catch (e) {}
-    flagPaint[cc] = res;
-    return res;
+    flagImg[cc] = url;
+    return url;
   }
 
-  // one hard-stop gradient per country, so the bands read as a flag rather than a blur
-  function flagFill(svg, code, colors) {
-    const id = 'flag-' + code;
+  // a pattern the size of the country's own box, so the flag drapes over that country alone
+  function flagDrape(svg, path, code) {
+    const id = 'drape-' + code;
     if (svg.querySelector('#' + id)) return 'url(#' + id + ')';
+    const url = flagImage(code);
+    if (!url) return null;
+    const b = path.getBBox();
     let defs = svg.querySelector('defs');
     if (!defs) { defs = document.createElementNS(SVGNS, 'defs'); svg.insertBefore(defs, svg.firstChild); }
-    const g = document.createElementNS(SVGNS, 'linearGradient');
-    g.setAttribute('id', id);
-    g.setAttribute('x1', '0'); g.setAttribute('y1', '0');
-    g.setAttribute('x2', '1'); g.setAttribute('y2', '0');
-    colors.forEach((col, i) => {
-      [i / colors.length, (i + 1) / colors.length].forEach(off => {
-        const st = document.createElementNS(SVGNS, 'stop');
-        st.setAttribute('offset', (off * 100) + '%');
-        st.setAttribute('stop-color', col);
-        g.appendChild(st);
-      });
-    });
-    defs.appendChild(g);
+    const pat = document.createElementNS(SVGNS, 'pattern');
+    pat.setAttribute('id', id);
+    pat.setAttribute('patternUnits', 'userSpaceOnUse');
+    pat.setAttribute('x', b.x); pat.setAttribute('y', b.y);
+    pat.setAttribute('width', b.width); pat.setAttribute('height', b.height);
+    const img = document.createElementNS(SVGNS, 'image');
+    img.setAttributeNS('http://www.w3.org/1999/xlink', 'href', url);
+    img.setAttribute('href', url);
+    img.setAttribute('x', 0); img.setAttribute('y', 0);
+    img.setAttribute('width', b.width); img.setAttribute('height', b.height);
+    img.setAttribute('preserveAspectRatio', 'none');   // drape the whole flag over the shape
+    pat.appendChild(img);
+    defs.appendChild(pat);
     return 'url(#' + id + ')';
   }
-
-  const mix = (a, b, t) => {
-    const h = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
-    const A = h(a), B = h(b);
-    return 'rgb(' + A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',') + ')';
-  };
 
   function ensureMap() {
     if (map) return map;
@@ -435,87 +427,78 @@
         regionsSelectable: false,
         regionStyle: {
           initial: { fill: '#e4e7f0', stroke: '#ffffff', strokeWidth: 0.5, fillOpacity: 1 },
-          hover: { fillOpacity: 0.8, cursor: 'default' }
+          hover: { fillOpacity: 0.85, cursor: 'default' }
+        },
+        markerStyle: {
+          initial: { fill: '#5b5bf6', stroke: '#ffffff', strokeWidth: 2, r: 5 },
+          hover: { fill: '#a855f7', stroke: '#ffffff', cursor: 'pointer' }
         },
         onRegionTooltipShow(event, tooltip, code) {
           const n = mapData[code] || 0;
           tooltip.text(flag(code) + ' ' + cname(code) +
             (n ? ' · ' + n + ' visit' + (n === 1 ? '' : 's') : ''));
+        },
+        onMarkerTooltipShow(event, tooltip, index) {
+          const c = cityData[index];
+          if (!c) return;
+          tooltip.text(flag(c.country) + ' ' + c.city + (c.region ? ', ' + c.region : '') +
+            ' · ' + c.visits + ' visit' + (c.visits === 1 ? '' : 's'));
         }
       });
     } catch (e) { map = null; }
     return map;
   }
 
-  // Finds a spot in the main landmass of a country (ignores far-off islands/territories)
-  function landCenter(path) {
-    const b = path.getBBox();
-    const fallback = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
-    try {
-      const p = path.ownerSVGElement.createSVGPoint();
-      const N = 32, R = 5, inside = new Set(), pts = [];
-      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
-        p.x = b.x + (i + .5) * b.width / N;
-        p.y = b.y + (j + .5) * b.height / N;
-        if (path.isPointInFill(p)) { pts.push([i, j]); inside.add(i * N + j); }
-      }
-      if (!pts.length) return fallback;
-      let best = pts[0], bestScore = -1;
-      pts.forEach(([i, j]) => {
-        let s = 0;
-        for (let di = -R; di <= R; di++) for (let dj = -R; dj <= R; dj++) {
-          const a = i + di, c = j + dj;
-          if (a >= 0 && a < N && c >= 0 && c < N && inside.has(a * N + c)) s++;
-        }
-        if (s > bestScore) { bestScore = s; best = [i, j]; }
-      });
-      return { x: b.x + (best[0] + .5) * b.width / N, y: b.y + (best[1] + .5) * b.height / N };
-    } catch (e) { return fallback; }
-  }
-
-  function drawPins(counts) {
+  function drapeCountries(counts) {
     const root = $('map');
-    root.querySelectorAll('.pin').forEach(n => n.remove());
-    root.querySelectorAll('path[data-code]').forEach(p => { p.style.fill = ''; p.style.fillOpacity = ''; p.style.stroke = ''; });
     const codes = Object.keys(counts);
-    if (!codes.length) return;
     const max = Math.max(1, ...codes.map(c => counts[c]));
-
+    root.querySelectorAll('path[data-code]').forEach(p => {
+      p.style.fill = ''; p.style.fillOpacity = ''; p.style.stroke = '';
+    });
     codes.forEach(code => {
       const path = root.querySelector('path[data-code="' + code + '"]');
       if (!path) return;
       const t = Math.sqrt(counts[code] / max);
-      const cols = flagColors(code);
-      if (cols) {
-        // colour now says which country, so busyness is carried by how solid it is
-        path.style.fill = flagFill(path.ownerSVGElement, code, cols);
-        path.style.fillOpacity = 0.55 + 0.45 * t;
-        path.style.stroke = 'rgba(70,76,104,.5)';
+      const drape = flagDrape(path.ownerSVGElement, path, code);
+      if (drape) {
+        path.style.fill = drape;
+        path.style.fillOpacity = 0.72 + 0.28 * t;   // busier places sit more solidly
+        path.style.stroke = 'rgba(70,76,104,.45)';
       } else {
         path.style.fill = mix('#d6d5ff', '#8b8bf9', t);
       }
-
-      const c = centers[code] || (centers[code] = landCenter(path));
-      const r = 3 + 4 * t;
-      const g = document.createElementNS(SVGNS, 'g');
-      g.setAttribute('class', 'pin');
-      g.setAttribute('transform', 'translate(' + c.x + ',' + c.y + ')');
-      ['pulse', 'core'].forEach(cls => {
-        const ci = document.createElementNS(SVGNS, 'circle');
-        ci.setAttribute('class', cls);
-        ci.setAttribute('r', r);
-        g.appendChild(ci);
-      });
-      path.parentNode.appendChild(g);
     });
   }
 
-  function renderMap(counts) {
+  function placeCities(cities) {
+    if (!map) return;
+    cityData = cities.filter(c => isFinite(c.lat) && isFinite(c.lon));
+    try { map.removeMarkers(); } catch (e) {}
+    if (!cityData.length) return;
+    try {
+      map.addMarkers(cityData.map(c => ({
+        name: c.city,
+        coords: [c.lat, c.lon]
+      })));
+    } catch (e) {}
+  }
+
+  const mix = (a, b, t) => {
+    const h = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+    const A = h(a), B = h(b);
+    return 'rgb(' + A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',') + ')';
+  };
+
+  function renderMap(counts, cities) {
     mapData = counts || {};
     const n = Object.keys(mapData).length;
     $('mapCount').textContent = n ? n + (n === 1 ? ' country' : ' countries') : '';
-    if (ensureMap()) requestAnimationFrame(() => drawPins(mapData));
-    else $('map').innerHTML = '<div class="empty">Map couldn’t load</div>';
+    if (ensureMap()) {
+      requestAnimationFrame(() => { drapeCountries(mapData); placeCities(cities || []); });
+    } else {
+      $('map').innerHTML = '<div class="empty">Map couldn\u2019t load</div>';
+    }
   }
 
   /* ── Full screen ───────────────────────────────────────── */
@@ -593,7 +576,7 @@
   /* ── render ────────────────────────────────────────────── */
   function render(d) {
     $('err').textContent = '';
-    renderMap(d.mapCountries);
+    renderMap(d.mapCountries, d.cities);
     [['totalVisits', d.totalVisits], ['todayVisits', d.todayVisits],
      ['avgSecs', fmt(d.avgSecs)], ['totalSecs', fmt(d.totalSecs)],
      ['countryCount', d.countryCount]]
