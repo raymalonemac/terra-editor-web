@@ -281,6 +281,14 @@
     return rows;
   }
 
+  // blank means "not recorded", which Number() would otherwise read as zero
+  const num = v => {
+    const t = String(v == null ? '' : v).trim();
+    if (t === '') return NaN;
+    const x = Number(t);
+    return isFinite(x) ? x : NaN;
+  };
+
   function toVisits(text) {
     const rows = parseCsv(text);
     if (!rows.length) return [];
@@ -300,8 +308,8 @@
         country: iCountry >= 0 ? (r[iCountry] || '').trim().toUpperCase() : '',
         region: iRegion >= 0 ? (r[iRegion] || '').trim() : '',
         city: iCity >= 0 ? (r[iCity] || '').trim() : '',
-        lat: iLat >= 0 ? Number(r[iLat]) : NaN,
-        lon: iLon >= 0 ? Number(r[iLon]) : NaN
+        lat: num(iLat >= 0 ? r[iLat] : ''),
+        lon: num(iLon >= 0 ? r[iLon] : '')
       };
     }).filter(Boolean);
   }
@@ -319,7 +327,8 @@
         const k = v.city + '\u0000' + (v.region || '') + '\u0000' + cc;
         if (!byCity[k]) byCity[k] = { visits: 0, lat: NaN, lon: NaN };
         byCity[k].visits++;
-        if (isFinite(v.lat) && isFinite(v.lon)) { byCity[k].lat = v.lat; byCity[k].lon = v.lon; }
+        const usable = isFinite(v.lat) && isFinite(v.lon) && !(v.lat === 0 && v.lon === 0);
+        if (usable && !isFinite(byCity[k].lat)) { byCity[k].lat = v.lat; byCity[k].lon = v.lon; }
       }
     });
     const countries = Object.keys(byCountry)
