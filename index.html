@@ -652,8 +652,8 @@ body.playmode .finishes button.on,body.playmode.pale .finishes button.on{color:#
     <button class="btn icon ghost" id="bFull" title="Full screen (F)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path id="fsPath" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     <button class="btn" id="bNew" disabled title="New preset in the next empty slot"><span>＋</span><span class="lbl">New preset</span></button>
     <button class="btn" id="bOpen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg><span class="lbl">Open .smp</span></button>
-    <button class="btn gasonly" id="bDrive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8 3h8l6 11-4 7H6l-4-7z"/><path d="M8 3l8 14M16 3L6 21M2 14h20"/></svg><span class="lbl">Drive</span></button>
-    <button class="btn teal gasonly" id="bSaveDrive" disabled><span class="lbl">Save to Drive</span><span class="sm-only">☁︎</span></button>
+    <button class="btn storeonly" id="bDrive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8 3h8l6 11-4 7H6l-4-7z"/><path d="M8 3l8 14M16 3L6 21M2 14h20"/></svg><span class="lbl">Drive</span></button>
+    <button class="btn teal storeonly" id="bSaveDrive" disabled><span class="lbl">Save in browser</span><span class="sm-only">☁︎</span></button>
     <button class="btn primary" id="bDownload" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="lbl">Export .smp</span></button>
   </div>
   <input type="file" id="fileIn" accept=".smp,.SMP,application/octet-stream" hidden>
@@ -948,16 +948,14 @@ if (typeof module !== 'undefined') module.exports = TERRA_PACK;
 <script>
 (() => {
 const { P, S } = TERRA;
-/* Two hosts, one file: Google Apps Script (Drive storage, owner-only) or any plain web server (browser storage). */
-const IS_GAS = !!(typeof google !== 'undefined' && google.script && google.script.run);
-const LOCAL = (() => {   // localStorage-backed stand-in for the Apps Script functions
+/* Files and the sound library are kept in this browser's localStorage. */
+const LOCAL = (() => {   // localStorage-backed file and library storage
   const K_FILES = 'terra.files.v1', K_LIB = 'terra.library.v1';
   let ok = false; try { localStorage.setItem('terra.t', '1'); localStorage.removeItem('terra.t'); ok = true; } catch (e) {}
   const get = k => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch (e) { return []; } };
   const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { throw new Error('Browser storage is full or blocked'); } };
   const uid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
   const api = {
-    driveAccess: () => true,
     listSmpFiles: () => get(K_FILES).map(f => ({ id: f.id, name: f.name, size: Math.round(f.b64.length * 3 / 4), updated: f.updated })).sort((a, b) => b.updated.localeCompare(a.updated)),
     loadSmpFile: id => { const f = get(K_FILES).find(x => x.id === id); if (!f) throw new Error('File not found'); return { name: f.name, b64: f.b64 }; },
     saveSmpFile: (name, b64, overwrite) => {
@@ -972,9 +970,8 @@ const LOCAL = (() => {   // localStorage-backed stand-in for the Apps Script fun
   };
   return { ok, api };
 })();
-let GAS = IS_GAS || LOCAL.ok;   // "storage available" (Drive on Apps Script, browser storage elsewhere)
-const STORE = IS_GAS ? { name: 'Drive', where: 'your Drive “TERRA Presets” folder', save: 'Save to Drive', open: 'Open from Drive', lib: 'Stored in Drive › TERRA Presets › terra-library.json, together with its pitch-shifter table' }
-                     : { name: 'Saved', where: 'this browser', save: 'Save in browser', open: 'Open saved', lib: 'Stored in this browser (export .json to move sounds between devices), together with its pitch-shifter table' };
+const CAN_STORE = LOCAL.ok;   // browser storage is available for saved files and the sound library
+const STORE = { name: 'Saved', where: 'this browser', save: 'Save in browser', open: 'Open saved', lib: 'Stored in this browser (export .json to move sounds between devices), together with its pitch-shifter table' };
 const GROUPS = [
   { name: 'Polyphonic', short: 'Poly', c: 'var(--g0)' },
   { name: 'Experimental', short: 'Exp', c: 'var(--g1)' },
@@ -1518,31 +1515,25 @@ window.addEventListener('keydown', e => {
   else if (e.key === 'ArrowLeft' && !mod && e.altKey) selectSlot(Math.max(0, st.sel - 1));
 });
 
-/* ---------- Drive ---------- */
+/* ---------- stored files ---------- */
 function run(fn, ...args) {
-  if (!IS_GAS) return new Promise((res, rej) => { try { res(LOCAL.api[fn](...args)); } catch (e) { rej(e); } });
-  return new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...args));
+  return new Promise((res, rej) => { try { res(LOCAL.api[fn](...args)); } catch (e) { rej(e); } });
 }
-if (!GAS) document.querySelectorAll('.gasonly').forEach(e => e.classList.add('hidden'));
-// Drive features are owner-only (the app runs as its owner); hide them for everyone else
-if (IS_GAS) google.script.run.withSuccessHandler(ok => {
-  if (ok) return;
-  GAS = false;
-  document.querySelectorAll('.gasonly').forEach(e => e.classList.add('hidden'));
-  render();
-}).withFailureHandler(() => {}).driveAccess();
-if (!IS_GAS) { $('#bSaveDrive .lbl').textContent = STORE.save; $('#bDrive .lbl').textContent = 'Saved files'; }
+// hide the storage buttons when the browser will not let us store anything
+if (!CAN_STORE) document.querySelectorAll('.storeonly').forEach(e => e.classList.add('hidden'));
+$('#bSaveDrive .lbl').textContent = STORE.save;
+$('#bDrive .lbl').textContent = 'Saved files';
 $('#bSaveDrive').onclick = async () => {
   const name = await askText(STORE.save, `File name in ${STORE.where}:`, exportName()); if (!name) return;
   try {
     toast('Saving…');
     const r = await run('saveSmpFile', name, b64(exportBytes()), true);
-    st.dirty = false; refreshChrome(); toast(`Saved ${r.name} — ${STORE.name === 'Drive' ? 'Drive' : 'in this browser'}`);
+    st.dirty = false; refreshChrome(); toast(`Saved ${r.name} — in this browser`);
   } catch (err) { toast('Storage error: ' + err.message, 4000); }
 };
 $('#bDrive').onclick = async () => {
   const body = h('div', { class: 'list' }, h('div', { class: 'empty-state' }, 'Loading…'));
-  const close = modal(IS_GAS ? 'Your TERRA files on Drive' : 'TERRA files saved in this browser', IS_GAS ? 'Folder: “TERRA Presets”' : 'Kept in this browser on this device', body);
+  const close = modal('TERRA files saved in this browser', 'Kept in this browser on this device', body);
   try {
     const files = await run('listSmpFiles');
     body.innerHTML = '';
@@ -1551,7 +1542,7 @@ $('#bDrive').onclick = async () => {
       h('div', { class: 'ic', style: { '--c': 'var(--purple)' } }, 'smp'),
       h('div', { class: 'tx' }, h('b', {}, f.name), h('span', {}, new Date(f.updated).toLocaleString() + ' · ' + f.size + ' B')),
       h('button', { class: 'btn sm', onclick: async () => { const r = await run('loadSmpFile', f.id); close(); loadBytes(unb64(r.b64), r.name); } }, 'Open'),
-      h('button', { class: 'btn sm ghost danger', onclick: async e => { const row = e.target.closest('.li'); if (!await askConfirm('Move to trash?', IS_GAS ? `${f.name} will be moved to your Drive trash.` : `${f.name} will be deleted from this browser.`, IS_GAS ? 'Move to trash' : 'Delete', true)) return; await run('deleteSmpFile', f.id); row.remove(); } }, 'Delete'))));
+      h('button', { class: 'btn sm ghost danger', onclick: async e => { const row = e.target.closest('.li'); if (!await askConfirm('Move to trash?', `${f.name} will be deleted from this browser.`, 'Delete', true)) return; await run('deleteSmpFile', f.id); row.remove(); } }, 'Delete'))));
   } catch (err) { body.innerHTML = ''; body.append(h('div', { class: 'empty-state' }, 'Storage error: ' + err.message)); }
 };
 
@@ -1757,7 +1748,7 @@ function welcome() {
     h('p', {}, 'Bring the memory of your instrument here — S + G, then H with a USB stick, writes TERRA_**.smp. Shape its voices, tune its keys between the semitones, and return it to the wood.'),
     h('div', { class: 'toolrow', style: { justifyContent: 'center' } },
       h('button', { class: 'btn primary', onclick: () => $('#fileIn').click() }, 'Open .smp file'),
-      GAS ? h('button', { class: 'btn', onclick: () => $('#bDrive').click() }, STORE.open) : null,
+      CAN_STORE ? h('button', { class: 'btn', onclick: () => $('#bDrive').click() }, STORE.open) : null,
       h('button', { class: 'btn teal', onclick: () => { const m = TERRA.blank(); TERRA_PACK.install(TERRA, m, 0); TERRA.seal(m); loadBytes(m, 'TERRA_01.smp'); } }, 'Begin with the 64 presets'),
       h('button', { class: 'btn', onclick: () => { { const m = TERRA.blank(); TERRA.seal(m); loadBytes(m, 'TERRA_01.smp'); } } }, 'Blank memory')),
     h('p', { style: { marginTop: '18px', fontSize: '15px' } }, 'Or drop a file anywhere on this page.')));
@@ -2406,7 +2397,7 @@ function viewCreate(el) {
   el.append(stepEl(8, 'Finish', 'Save it to your library, export just this preset, or export the whole memory for TERRA.',
     h('div', { class: 'card pad' },
       h('div', { class: 'toolrow' }, nameIn,
-        GAS ? h('button', { class: 'btn teal', onclick: async () => {
+        CAN_STORE ? h('button', { class: 'btn teal', onclick: async () => {
           if (!nameIn.value.trim()) return toast('Give the sound a name');
           try { st.lib = await run('saveLibraryItem', Object.assign(presetJson(i), { name: nameIn.value.trim(), tags: '' })); toast(`Saved “${nameIn.value.trim()}” to your library`); } catch (e) { toast('Storage error: ' + e.message, 4000); }
         } }, 'Save to library') : null),
@@ -2754,9 +2745,9 @@ function viewLibrary(el) {
   const nameIn = h('input', { class: 'inp', placeholder: 'Sound name, e.g. “Glass Rain”', style: { flex: '1', minWidth: '180px' } });
   const tagsIn = h('input', { class: 'inp', placeholder: 'Tags (pad, drone, bass…)', style: { flex: '1', minWidth: '140px' } });
   const saveCard = h('div', { class: 'card pad' },
-    h('div', { class: 'cardhead' }, h('div', {}, h('h3', {}, `Save ${slotLabel(i)} as a sound`), h('div', { class: 'sub' }, GAS ? STORE.lib : 'Drive library is available when running as a Google Apps Script web app'))),
+    h('div', { class: 'cardhead' }, h('div', {}, h('h3', {}, `Save ${slotLabel(i)} as a sound`), h('div', { class: 'sub' }, CAN_STORE ? STORE.lib : 'Drive library is available when running as a Google Apps Script web app'))),
     h('div', { class: 'toolrow' }, nameIn, tagsIn,
-      GAS ? h('button', { class: 'btn primary', disabled: empty, onclick: async () => {
+      CAN_STORE ? h('button', { class: 'btn primary', disabled: empty, onclick: async () => {
         if (!nameIn.value.trim()) return toast('Give the sound a name');
         const item = Object.assign(presetJson(i), { name: nameIn.value.trim(), tags: tagsIn.value.trim() });
         try { st.lib = await run('saveLibraryItem', item); toast(`Saved “${item.name}”`); renderMain(); } catch (e) { toast('Storage error: ' + e.message, 4000); }
@@ -2764,7 +2755,7 @@ function viewLibrary(el) {
       h('button', { class: 'btn', disabled: empty, onclick: () => { const d = Object.assign(presetJson(i), { name: nameIn.value.trim() || slotLabel(i) }); download(JSON.stringify(d, null, 2), (d.name.replace(/[^\w\- ]+/g, '') || 'terra-preset') + '.terra.json', 'application/json'); } }, 'Export .json'),
       h('button', { class: 'btn ghost', onclick: () => $('#jsonIn').click() }, 'Import .json')));
   el.append(presetsCard(), saveCard);
-  if (!GAS) return;
+  if (!CAN_STORE) return;
   const listCard = h('div', { class: 'card pad' }, h('div', { class: 'cardhead' }, h('div', {}, h('h3', {}, 'Your saved sounds'), h('div', { class: 'sub' }, `Load replaces ${slotLabel(i)}`))));
   const list = h('div', { class: 'list' });
   const search = h('input', { class: 'inp', placeholder: 'Search…', style: { width: '100%', marginBottom: '8px' }, oninput: () => draw() });
@@ -2781,7 +2772,7 @@ function viewLibrary(el) {
       list.append(h('div', { class: 'li' }, h('div', { class: 'ic', style: { '--c': grp(a).c } }, String(a + 1).padStart(2, '0')),
         h('div', { class: 'tx' }, h('b', {}, x.name), h('span', {}, `${ALGS[a][0]}${x.tags ? ' · ' + x.tags : ''} · ${new Date(x.saved).toLocaleDateString()}`)),
         h('button', { class: 'btn sm', onclick: async () => { const ps = !!x.pitchShifter && await ask({ title: 'Include its pitch-shifter table?', message: 'Restoring it overwrites that table in memory.', ok: 'Preset + table', cancel: 'Preset only' }); applyPresetData(x, ps); toast(`Loaded “${x.name}” into ${slotLabel(st.sel)}`); st.tab = 'sound'; renderMain(); } }, 'Load'),
-        h('button', { class: 'btn sm ghost danger', onclick: async () => { if (!await askConfirm(`Delete “${x.name}”?`, IS_GAS ? 'It will be removed from your Drive library.' : 'It will be removed from this browser.', 'Delete', true)) return; st.lib = await run('deleteLibraryItem', x.id); draw(); } }, '✕')));
+        h('button', { class: 'btn sm ghost danger', onclick: async () => { if (!await askConfirm(`Delete “${x.name}”?`, 'It will be removed from this browser.', 'Delete', true)) return; st.lib = await run('deleteLibraryItem', x.id); draw(); } }, '✕')));
     });
   };
   draw();
@@ -2821,8 +2812,8 @@ async function linkConnect() {
     const guess = list => list.find(x => /terra|soma/i.test(x.name)) || list[0] || null;
     if (!LINK.out) LINK.out = guess(outs); if (!LINK.inp) linkListen(guess(ins));
   } catch (e) {
-    toast(IS_GAS ? 'MIDI is blocked in the Apps Script page' : 'MIDI access was refused', 3000, 'TERRA link');
-    LINK.err = IS_GAS ? 'MIDI is blocked inside the Google Apps Script page. Use the web-server version of the editor (served over https or localhost) for TERRA link.' : 'MIDI access was refused (' + (e.message || e.name) + '). Allow MIDI / SysEx for this site in the browser and try again.';
+    toast('MIDI access was refused', 3000, 'TERRA link');
+    LINK.err = 'MIDI access was refused (' + (e.message || e.name) + '). Allow MIDI / SysEx for this site in the browser and try again.';
   }
   renderMain();
 }
