@@ -17,6 +17,9 @@
  * timestamp, a duration and a two-letter country code.
  */
 
+// A plain Worker secret is a string; a Secrets Store binding is an object read with .get().
+async function secret(v) { return (v && typeof v.get === 'function') ? await v.get() : v; }
+
 const REPO = 'raymalonemac/terra-editor-web';
 const BRANCH = 'main';
 const PATH = 'usage.csv';
@@ -38,7 +41,8 @@ export default {
     // for the cron. Does nothing unless FLUSH_KEY is set as a secret and matches.
     const flushKey = new URL(request.url).searchParams.get('flush');
     if (flushKey) {
-      if (!env.FLUSH_KEY || flushKey !== env.FLUSH_KEY) return new Response('no', { status: 403, headers: head });
+      const want = await secret(env.FLUSH_KEY);
+      if (!want || flushKey !== want) return new Response('no', { status: 403, headers: head });
       try {
         const n = await flush(env);
         return new Response('flushed ' + n + ' visit(s)', { headers: head });
@@ -105,10 +109,12 @@ async function flush(env) {
   if (!rows.length) return 0;
   rows.sort();
 
+  const token = await secret(env.GITHUB_TOKEN);
+  if (!token) throw new Error('GITHUB_TOKEN is not set on this Worker');
   const api = (path, init = {}) => fetch('https://api.github.com/repos/' + REPO + '/contents/' + path, {
     ...init,
     headers: {
-      Authorization: 'Bearer ' + env.GITHUB_TOKEN,
+      Authorization: 'Bearer ' + token,
       Accept: 'application/vnd.github+json',
       'X-GitHub-Api-Version': '2022-11-28',
       'User-Agent': 'terra-usage-worker',
