@@ -10,6 +10,10 @@ name = "terra-usage"
 main = "tools/cloudflare-worker.js"
 compatibility_date = "2025-01-01"
 
+# Serve the Worker on its workers.dev URL; without this it deploys with no route
+# and the page has nothing to post to.
+workers_dev = true
+
 # Buffer of visits waiting to be written to usage.csv.
 [[kv_namespaces]]
 binding = "VISITS"
