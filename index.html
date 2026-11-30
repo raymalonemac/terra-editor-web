@@ -3,53 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TERRA Sound Editor — offline</title>
+<title>TERRA Sound Editor</title>
 <style>
-  :root { --bg:#f6f2ea; --ink:#1d1a16; --muted:#5b534a; --line:#d9cfbf; --warn:#8c2f1e; }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#15120e; --ink:#f0e9dd; --muted:#b0a596; --line:#3a332a; --warn:#e8795f; } }
+  :root { --bg:#f6f2ea; --ink:#1d1a16; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#15120e; --ink:#f0e9dd; } }
   * { box-sizing: border-box; }
+  html, body { height:100%; }
   body { margin:0; background:var(--bg); color:var(--ink);
-    font:16px/1.6 ui-serif, Georgia, "Times New Roman", serif; }
-  main { max-width:44rem; margin:0 auto; padding:4rem 16px 6rem; }
-  h1 { font-size:1.6rem; margin:0 0 .25rem; letter-spacing:.01em; }
-  .sub { color:var(--muted); font-size:.95rem; margin:0 0 2.5rem; }
-  .box { border:1px solid var(--line); border-left:3px solid var(--warn); padding:1.25rem 1.25rem; margin:0 0 2rem; }
-  .box h2 { font-size:1.05rem; margin:0 0 .5rem; color:var(--warn); }
-  p { margin:0 0 1rem; }
-  h2 { font-size:1.05rem; margin:2rem 0 .5rem; }
-  ul { margin:0 0 1rem; padding-left:1.2rem; }
-  li { margin:.35rem 0; }
-  footer { color:var(--muted); font-size:.85rem; border-top:1px solid var(--line); padding-top:1rem; margin-top:3rem; }
-  a { color:inherit; }
+    font:400 clamp(1.25rem, 5vw, 2rem)/1.4 ui-serif, Georgia, "Times New Roman", serif;
+    display:flex; align-items:center; justify-content:center; padding:0 16px; }
+  p { margin:0; letter-spacing:.01em; text-align:center; }
 </style>
 </head>
 <body>
-<main>
-  <h1>TERRA Sound Editor</h1>
-  <p class="sub">Offline.</p>
-
-  <div class="box">
-    <h2>Do not load preset files made with this editor</h2>
-    <p>This tool has been taken offline because preset files it produced did not behave correctly on
-       real hardware. If you have a <code>.smp</code> file that came from here, do not load it into
-       your instrument.</p>
-  </div>
-
-  <h2>If you already loaded one</h2>
-  <ul>
-    <li>Restore your own backup of the instrument's memory if you have one.</li>
-    <li>If you do not, contact SOMA Laboratory support directly. They are the only people who can
-        advise on the instrument itself — this editor is not their software and never was.</li>
-  </ul>
-
-  <h2>What happens next</h2>
-  <p>The editor stays down until the preset format is verified against hardware. It will not come
-     back until writing files is known to be safe.</p>
-
-  <footer>
-    An unofficial, fan-made tool by Ray Malone. Not a SOMA Laboratory product and not supported by
-    SOMA. TERRA is a trademark of SOMA Laboratory.
-  </footer>
-</main>
+  <p>We will be right back</p>
 </body>
 </html>
