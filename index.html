@@ -316,6 +316,7 @@ footer{text-align:center;color:#8d7658;font-size:14px;font-style:italic;padding:
 /* presets list */
 .gl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .dome.earth{filter:hue-rotate(110deg) saturate(.5) brightness(.95)}
+.dome.rite{filter:hue-rotate(255deg) saturate(.65) brightness(.9)}
 .gi{min-width:0;display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:16px;border:1px solid rgba(58,36,16,.18);
   background:linear-gradient(90deg,color-mix(in srgb,var(--c) 16%,rgba(255,244,220,.35)),rgba(255,244,220,.15));box-shadow:0 1px 0 rgba(255,245,225,.5) inset}
 .gi .tx{flex:1;min-width:0}
@@ -802,9 +803,9 @@ const TERRA = (() => {
 if (typeof module !== 'undefined') module.exports = TERRA;
 </script>
 
-<!-- ================= PRESETS (64 built-in sounds) ================= -->
+<!-- ================= PRESETS (96 built-in sounds) ================= -->
 <script id="pack">
-/* TERRA Presets — 64 built-in sounds (32 classic synth tones + 32 earthy / sacred-forest sounds).
+/* TERRA Presets - 96 built-in sounds (32 rites + 32 classic synth tones + 32 earthy / sacred-forest sounds).
    Designed from TERRA's documented algorithm roles; values are starting points to refine by ear. */
 const TERRA_PACK = (() => {
   const SC = {
@@ -823,6 +824,38 @@ const TERRA_PACK = (() => {
 
   // [name, family, alg(1-32), knobs% ( ) = * / ", gyro, root, scale, ps, lsr, blurb]
   const L = [
+    ['Mycelial Hum','Rite',9,[60,78,34,22,70,52],2,33,'ji',0,1,'Threads spreading under the floor'],
+    ['Spore Bloom','Rite',5,[55,70,48,60,64,48],1,45,'overtone',9,0,'Bowls opening in slow air'],
+    ['Oracle Bone Bells','Rite',5,[40,62,30,72,58,44],0,48,'pelog',0,0,'Cracked bone struck for answers'],
+    ['Chrysalis Drift','Rite',4,[70,85,40,30,76,56],3,40,'jimpenta',0,0,'Something rearranging inside'],
+    ['Hollow Saint','Rite',6,[58,74,26,38,72,54],2,36,'minor',0,0,'Stone nave, no congregation'],
+    ['Vein of Amber','Rite',11,[48,60,44,56,50,34],1,38,'ji',0,0,'Resin light held in sound'],
+    ['Breath of the Augur','Rite',1,[36,46,52,44,44,30],2,43,'hijaz',0,0,'Reed trembling before it speaks'],
+    ['Cell Division','Rite',13,[30,34,66,58,34,24],4,45,'slendro',0,0,'Splitting, then splitting again'],
+    ['Serpent Coil','Rite',17,[34,40,58,46,28,18],1,29,'mpenta',0,1,'Low muscle winding tighter'],
+    ['Ritual Smoke','Rite',8,[62,80,38,26,80,62],3,41,'bayati',0,1,'Grey curling through a doorway'],
+    ['Lichen Choir','Rite',31,[52,68,42,34,66,48],2,40,'ji',0,0,'Slow voices on cold rock'],
+    ['Ouroboros','Rite',9,[66,82,30,20,84,66],2,35,'power',8,1,'A tail found and swallowed'],
+    ['Pollen Shimmer','Rite',3,[44,56,62,70,54,40],1,52,'penta',0,0,'Gold dust thrown through light'],
+    ['Deep Root Drone','Rite',19,[58,76,24,18,62,40],0,26,'power',8,1,'What holds the tree down'],
+    ['Membrane Pulse','Rite',21,[26,30,70,52,24,16],5,31,'mpenta',0,0,'A skin tightening and letting go'],
+    ['Alchemical Still','Rite',7,[50,64,56,48,70,54],2,44,'overtone',9,0,'Vapour rising through glass'],
+    ['Nerve Light','Rite',15,[38,44,64,66,40,28],3,47,'dorian',0,0,'Signal running the whole length'],
+    ['Tidal Organism','Rite',12,[54,66,50,40,68,50],4,38,'slendro',0,0,'Breathing with the water'],
+    ['Sigil Chime','Rite',5,[42,58,34,78,56,42],0,55,'pelog',0,0,'Drawn once, then rung'],
+    ['Heartwood Knock','Rite',1,[24,28,46,40,30,20],1,36,'minor',0,0,'Knuckle against old grain'],
+    ['Vesper Moth','Rite',29,[46,60,58,44,60,44],3,50,'hijaz',0,0,'Wings at the last of the light'],
+    ['Gnosis','Rite',4,[68,84,36,32,82,64],2,43,'ji',0,0,'Knowing without being told'],
+    ['Coral Arithmetic','Rite',27,[40,48,60,62,46,32],1,49,'overtone',9,0,'A colony counting itself'],
+    ['Amniotic Wash','Rite',30,[64,80,32,24,78,60],2,41,'jimpenta',0,0,'Warm, muffled, before language'],
+    ['Seer\u2019s Glass','Rite',2,[44,54,52,58,52,38],0,46,'bayati',0,0,'Looking in and being looked at'],
+    ['Fungal Arpeggio','Rite',25,[34,42,68,54,38,26],4,42,'slendro',0,0,'Branching in small quick steps'],
+    ['Bone Oracle','Rite',18,[50,64,28,34,54,38],1,28,'minor',0,1,'Weight of an old answer'],
+    ['Cocoon Resonance','Rite',11,[60,78,44,36,74,58],2,39,'jimpenta',0,0,'Sealed, humming, patient'],
+    ['Celestial Bellows','Rite',6,[56,72,30,50,70,52],3,37,'overtone',9,0,'Air pushed through a wide pipe'],
+    ['Mantis Prayer','Rite',28,[42,56,54,48,58,42],2,51,'hijaz',0,0,'Patient, folded, waiting'],
+    ['Ash Kalimba','Rite',1,[30,38,42,56,44,30],0,45,'pelog',0,0,'Burnt tines, soft thumbs'],
+    ['Primordial Soup','Rite',7,[56,74,72,40,76,58],5,34,'bayati',0,1,'Everything still undecided'],
     ['Veil of Dusk','Classic',4,[45,82,35,30,60,40],2,36,'major',0,0,'Lush detuned resonators, slow bloom'],
     ['Seven Winds Hymn','Classic',4,[40,60,85,80,55,35],1,38,'minor',0,0,'Wide detune, bright shine'],
     ['Rain of Glass','Classic',14,[35,55,30,25,40,25],2,36,'dorian',0,0,'Three-op FM tines'],
@@ -925,8 +958,8 @@ const TERRA_PACK = (() => {
       t.cents.forEach((c, k) => { const [s, mc] = centsToPS(c); T.S.setSemi(m, +idx, k, s); T.S.setMicro(m, +idx, k, mc); });
     }
   }
-  // Install all 64 into slots startSlot..startSlot+63 (default banks 3–6)
-  function install(T, m, startSlot = 32) { writePSTables(T, m); L.forEach((e, k) => writePreset(T, m, startSlot + k, e)); }
+  // Install the whole pack into slots startSlot..startSlot+L.length-1
+  function install(T, m, startSlot = 0) { writePSTables(T, m); L.forEach((e, k) => writePreset(T, m, startSlot + k, e)); }
 
   // Name lookup: identifies pack sounds in memory by their record bytes
   let index = null;
@@ -1137,7 +1170,7 @@ const VIEW_NOTE = {
   sound: ['Sound', 'Engine, knobs, variation and sensors'],
   tuning: ['Keyboard tuning', 'Notes and micro-tuning for the 12 keys'],
   ps: ['Pitch shifter', 'The < > interval tables'],
-  library: ['Presets', 'The 64 built-in sounds and your saved ones'],
+  library: ['Presets', 'The 96 built-in sounds and your saved ones'],
   inspect: ['Inspector', 'Every byte of the selected preset'],
   link: ['⇄ Link', 'Compare with TERRA’s files, or talk to it over MIDI'],
 };
@@ -1704,7 +1737,7 @@ const HELP = {
   'Flag bits': 'Every individual bit of the preset’s flag bytes, with its meaning. Toggling bits directly is for experts.',
   'File': 'Container details of the loaded memory file: type, checksum and layout.',
   'From Init': 'Start from a neutral sound: algorithm #1, factory tuning, middle knob settings, variations off.',
-  'From a preset': 'Start from one of the 64 built-in sounds and reshape it. ▶ previews its tuning.',
+  'From a preset': 'Start from one of the 96 built-in sounds and reshape it. ▶ previews its tuning.',
   'Key ': 'Choose the key’s note on the 4-octave piano, shift the range with ‹ Oct / Oct ›, and fine-tune with the Micro slider (double-tap to reset). Touch another dome on the board to edit that key.',
 };
 function helpFor(title) { const k = Object.keys(HELP).find(t => title.startsWith(t)); return k ? HELP[k] : null; }
@@ -1753,7 +1786,7 @@ function welcome() {
     h('div', { class: 'toolrow', style: { justifyContent: 'center' } },
       h('button', { class: 'btn primary', onclick: () => $('#fileIn').click() }, 'Open .smp file'),
       CAN_STORE ? h('button', { class: 'btn', onclick: () => $('#bDrive').click() }, STORE.open) : null,
-      h('button', { class: 'btn teal', onclick: () => { const m = TERRA.blank(); TERRA_PACK.install(TERRA, m, 0); TERRA.seal(m); loadBytes(m, 'TERRA_01.smp'); } }, 'Begin with the 64 presets'),
+      h('button', { class: 'btn teal', onclick: () => { const m = TERRA.blank(); TERRA_PACK.install(TERRA, m, 0); TERRA.seal(m); loadBytes(m, 'TERRA_01.smp'); } }, 'Begin with the 96 presets'),
       h('button', { class: 'btn', onclick: () => { { const m = TERRA.blank(); TERRA.seal(m); loadBytes(m, 'TERRA_01.smp'); } } }, 'Blank memory')),
     h('p', { style: { marginTop: '18px', fontSize: '15px' } }, 'Or drop a file anywhere on this page.')));
 }
@@ -2338,7 +2371,7 @@ function viewCreate(el) {
   const nav = h('div', { class: 'stepnav' }, ...STEPS.map((t, k) => h('button', { disabled: empty && k > 0, onclick: () => document.getElementById('step' + (k + 1)).scrollIntoView({ behavior: 'smooth', block: 'start' }) }, h('b', {}, String(k + 1)), t)));
   el.append(h('div', { class: 'titlebar' }, h('div', { class: 'big' }, empty ? 'Create a preset' : `Create · ${slotLabel(i)}`)), nav);
 
-  // 1 · Start — from Init or from one of the 64 built-in presets
+  // 1 · Start - from Init or from one of the 96 built-in presets
   const L = TERRA_PACK.LIST;
   const pick = h('select', { class: 'startpick' },
     ...['Classic', 'Earth'].map(fam => h('optgroup', { label: fam === 'Classic' ? '32 classic synth tones' : '32 earth sounds' },
@@ -2362,7 +2395,7 @@ function viewCreate(el) {
         h('h3', {}, 'From Init'), h('div', { class: 'sub' }, 'A neutral sound: algorithm #1, factory tuning, mid knobs, variations off.'),
         h('div', { class: 'toolrow', style: { marginTop: '12px' } }, h('button', { class: 'btn primary', onclick: fromInit }, empty ? `Init ${slotLabel(i)}` : 'Reset to Init'))),
       h('div', { class: 'card pad startopt' },
-        h('h3', {}, 'From a preset'), h('div', { class: 'sub' }, 'One of the 64 built-in sounds, copied here so you can reshape it.'),
+        h('h3', {}, 'From a preset'), h('div', { class: 'sub' }, 'One of the 96 built-in sounds, copied here so you can reshape it.'),
         h('div', { class: 'toolrow', style: { marginTop: '12px' } }, pick,
           h('button', { class: 'btn sm', title: 'Hear its tuning', onclick: () => { const e = L[+pick.value]; TERRA_PACK.tuning(e).slice(0, 8).forEach(([n, mc], j) => setTimeout(() => playMidi(n + mc * 0.008, .5, entryParams(e)), j * 160)); } }, '▶'),
           h('button', { class: 'btn teal', onclick: fromPreset }, 'Start from this')),
@@ -2722,7 +2755,7 @@ function presetsCard() {
       const a = e[2] - 1;
       const preview = () => TERRA_PACK.tuning(e).slice(0, 8).forEach(([n, mc], j) => setTimeout(() => playMidi(n + mc * 0.008, .5, entryParams(e)), j * 160));
       list.append(h('div', { class: 'gi', style: { '--c': grp(a).c } },
-        h('div', { class: 'dome sm' + (e[1] === 'Earth' ? ' earth' : ''), title: 'Hear its tuning', onclick: preview }),
+        h('div', { class: 'dome sm' + (e[1] === 'Earth' ? ' earth' : e[1] === 'Rite' ? ' rite' : ''), title: 'Hear its tuning', onclick: preview }),
         h('div', { class: 'tx' }, h('b', {}, e[0]), h('span', {}, e[9]), h('em', {}, `#${a + 1} ${ALGS[a][0]} · ${TERRA_PACK.SCALE_NAMES[e[6]]}`)),
         h('button', { class: 'btn sm', onclick: () => {
           edit('grim', () => { TERRA_PACK.writePSTables(TERRA, st.mem); TERRA_PACK.writePreset(TERRA, st.mem, st.sel, e); }, { full: true });
@@ -2731,14 +2764,14 @@ function presetsCard() {
     });
   };
   draw();
-  const seg = h('div', { class: 'seg', style: { maxWidth: '560px' } }, ...['All', 'Classic', 'Earth'].map(f => h('button', { class: f === fam ? 'on' : '', style: { '--c': f === 'Earth' ? 'var(--g1)' : 'var(--g0)' }, onclick: () => { st.gFam = f; renderMain(); } }, f === 'Classic' ? '32 Classic tones' : f === 'Earth' ? '32 Earth spirits' : 'All 64')));
+  const seg = h('div', { class: 'seg', style: { maxWidth: '560px' } }, ...['All', 'Rite', 'Classic', 'Earth'].map(f => h('button', { class: f === fam ? 'on' : '', style: { '--c': f === 'Earth' ? 'var(--g1)' : f === 'Rite' ? 'var(--g3)' : 'var(--g0)' }, onclick: () => { st.gFam = f; renderMain(); } }, f === 'Classic' ? '32 Classic tones' : f === 'Earth' ? '32 Earth spirits' : f === 'Rite' ? '32 Rites' : 'All 96')));
   return h('div', { class: 'card pad' },
     h('div', { class: 'cardhead' }, h('div', {}, h('h3', {}, 'Built-in sounds · 64'), h('div', { class: 'sub' }, 'Touch a dome to hear its tuning · “→” writes it into the selected slot (and its pitch-shifter table into bank 2)')), h('div', { class: 'spacer' }),
       h('button', { class: 'btn primary', onclick: async () => {
-        if (!await askConfirm('Install all 64 presets?', 'They go into Banks 3–6 (B3·1 … B6·16), replacing what is there. Banks 1–2 stay untouched; pitch-shifter tables 2·1–2·4 are written. You can undo.', 'Install')) return;
-        edit('grimall', () => TERRA_PACK.install(TERRA, st.mem, 32), { full: true });
+        if (!await askConfirm('Install all 96 presets?', 'They fill every slot, B1·1 ... B6·16, replacing what is there; pitch-shifter tables 2·1-2·4 are written. You can undo.', 'Install')) return;
+        edit('grimall', () => TERRA_PACK.install(TERRA, st.mem, 0), { full: true });
         st.bank = 2; st.sel = 32; render(); toast('The 64 presets now live in Banks 3–6');
-      } }, 'Install all 64 → Banks 3–6')),
+      } }, 'Install all 96 → every bank')),
     seg, h('div', { style: { height: '14px' } }), list);
 }
 
