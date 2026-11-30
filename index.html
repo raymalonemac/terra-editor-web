@@ -3265,7 +3265,10 @@ setTimeout(() => { try { boardPicture(FINISHES[st.finish] || FINISHES.light); do
         ? navigator.languages : [navigator.language || 'en'];
       for (const l of want) {
         const c = String(l).slice(0, 2).toLowerCase();
-        if (I18N[c]) return c;
+        /* English is the source text, so it has no table - but it still counts as a match, and
+           stopping here is the point: a browser asking for English first and German second
+           would otherwise walk straight past English and land on German. */
+        if (c === 'en' || I18N[c]) return c;
       }
       return 'en';
     }
