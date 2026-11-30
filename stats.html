@@ -569,6 +569,12 @@
   }
 
   load();
+
+  // Re-read usage.csv every minute while the tab is on screen. The file only changes when a
+  // flush runs, so this is mostly about keeping the "x min ago" labels honest - and it picks
+  // up a flush without needing a manual reload.
+  setInterval(() => { if (!document.hidden) load(); }, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 </script>
 </body>
 </html>
