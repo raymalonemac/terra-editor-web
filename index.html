@@ -1358,12 +1358,15 @@ const TONE = {
 };
 
 /* Per-algorithm loudness trim, measured rather than tuned by ear. Calibrated against hardware
-   recordings at key 1 (110 Hz) with effects off: algorithms 9, 18-22, 27 and 31 from the first
-   session at centred knobs, and 0, 3, 4, 6 and 7 from a later one at Sea/Sun 220 and 30. The five
-   Polyphonic values balance each other to within 1%; their level as a group sits at that session’s
-   median, since it contained no already-calibrated algorithm to anchor against. The rest keep the
-   level they had before the octave correction. */
-const TRIM = { 0: 2.01, 1: 0.896, 2: 1.312, 3: 0.444, 4: 0.955, 5: 1.017, 6: 1.073, 7: 1.537, 8: 2.558, 9: 5.532, 10: 0.742, 11: 1.018, 12: 1.03, 13: 1.032, 14: 1.017, 15: 1.013, 16: 0.484, 17: 0.448, 18: 0.324, 19: 0.914, 20: 0.203, 21: 1.202, 22: 2.052, 23: 0.39, 24: 0.449, 25: 0.695, 26: 0.591, 27: 0.147, 28: 1.013, 29: 1.081, 30: 0.941, 31: 0.15 };
+   recordings at key 1 (110 Hz) with effects off: algorithms 9, 18-22, 27 and 31 from a first session
+   at centred knobs, and 0, 3, 4, 6 and 7 from a second at Sea/Sun 220 and 30. A third recording tied
+   the two together: a drum kit (#10) and an acoustic pad (#1) in one take, the pad landing 0.02 dB
+   from the same preset in the earlier session, so the chains were identical. The instrument puts the
+   pad 13.7 dB above the drum kit by loudest-300ms, which is the metric used here - mean RMS over a
+   full second reads 18.8 dB and flatters sustained sounds over percussive ones. Closing that gap is
+   taken entirely on the first group, leaving the second clear of the limiter. The remaining 19
+   algorithms keep the level they had before the octave correction. */
+const TRIM = { 0: 2.01, 1: 0.896, 2: 1.312, 3: 0.444, 4: 0.955, 5: 1.017, 6: 1.073, 7: 1.537, 8: 2.558, 9: 0.937, 10: 0.742, 11: 1.018, 12: 1.03, 13: 1.032, 14: 1.017, 15: 1.013, 16: 0.484, 17: 0.448, 18: 0.055, 19: 0.155, 20: 0.034, 21: 0.204, 22: 0.348, 23: 0.39, 24: 0.449, 25: 0.695, 26: 0.591, 27: 0.025, 28: 1.013, 29: 1.081, 30: 0.941, 31: 0.025 };
 function playVoice(note, p, hold = 0.7) {
   audio(); setFx(p);
   const sustain = hold === Infinity; if (sustain) hold = 20;
