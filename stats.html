@@ -389,29 +389,82 @@
     return url;
   }
 
-  // a pattern the size of the country's own box, so the flag drapes over that country alone
-  function flagDrape(svg, path, code) {
-    const id = 'drape-' + code;
+  // The flag reads clearly at pin size, so it goes on the marker as a round badge rather
+  // than being stretched over a country's outline, which only ever looked smeared.
+  function flagBadge(svg, code) {
+    const id = 'badge-' + code;
     if (svg.querySelector('#' + id)) return 'url(#' + id + ')';
     const url = flagImage(code);
     if (!url) return null;
-    const b = path.getBBox();
     let defs = svg.querySelector('defs');
     if (!defs) { defs = document.createElementNS(SVGNS, 'defs'); svg.insertBefore(defs, svg.firstChild); }
     const pat = document.createElementNS(SVGNS, 'pattern');
     pat.setAttribute('id', id);
-    pat.setAttribute('patternUnits', 'userSpaceOnUse');
-    pat.setAttribute('x', b.x); pat.setAttribute('y', b.y);
-    pat.setAttribute('width', b.width); pat.setAttribute('height', b.height);
+    pat.setAttribute('patternContentUnits', 'objectBoundingBox');
+    pat.setAttribute('width', '1');
+    pat.setAttribute('height', '1');
     const img = document.createElementNS(SVGNS, 'image');
     img.setAttributeNS('http://www.w3.org/1999/xlink', 'href', url);
     img.setAttribute('href', url);
     img.setAttribute('x', 0); img.setAttribute('y', 0);
-    img.setAttribute('width', b.width); img.setAttribute('height', b.height);
-    img.setAttribute('preserveAspectRatio', 'none');   // drape the whole flag over the shape
+    img.setAttribute('width', 1); img.setAttribute('height', 1);
+    img.setAttribute('preserveAspectRatio', 'xMidYMid slice');
     pat.appendChild(img);
     defs.appendChild(pat);
     return 'url(#' + id + ')';
+  }
+
+  // The flag's strongest colours, read from its emoji once and cached.
+  const flagPaint = {};
+  function flagColors(cc) {
+    if (cc in flagPaint) return flagPaint[cc];
+    let res = null;
+    try {
+      const c = document.createElement('canvas');
+      c.width = c.height = 40;
+      const x = c.getContext('2d', { willReadFrequently: true });
+      x.font = '34px "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Emoji", system-ui, sans-serif';
+      x.textBaseline = 'top';
+      x.fillText(flag(cc), 2, 2);
+      const d = x.getImageData(0, 0, 40, 40).data;
+      const tally = {};
+      let opaque = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 200) continue;
+        opaque++;
+        const k = ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4);
+        tally[k] = (tally[k] || 0) + 1;
+      }
+      if (opaque > 200) {
+        let top = Object.keys(tally).sort((a, b) => tally[b] - tally[a]).slice(0, 4).map(k => {
+          k = +k;
+          const ch = v => v * 17;
+          const rgb = [ch((k >> 8) & 15), ch((k >> 4) & 15), ch(k & 15)];
+          return { rgb, lum: (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255 };
+        });
+        // the map is light, so a white-dominated flag would wash to nothing
+        const vivid = top.filter(c => c.lum < 0.86);
+        if (vivid.length) top = vivid;
+        if (top.length) res = top.slice(0, 3).map(c => 'rgb(' + c.rgb.join(',') + ')');
+      }
+    } catch (e) {}
+    flagPaint[cc] = res;
+    return res;
+  }
+
+  // A quiet wash in the flag's strongest colour: enough to show where people are without
+  // competing with the pins.
+  const tintCache = {};
+  function countryTint(cc) {
+    if (cc in tintCache) return tintCache[cc];
+    let out = null;
+    const cols = flagColors(cc);
+    if (cols && cols.length) {
+      const m = cols[0].match(/(\d+),\s*(\d+),\s*(\d+)/);
+      if (m) out = [+m[1], +m[2], +m[3]];
+    }
+    tintCache[cc] = out;
+    return out;
   }
 
   function ensureMap() {
@@ -426,12 +479,12 @@
         zoomOnScroll: false,
         regionsSelectable: false,
         regionStyle: {
-          initial: { fill: '#e4e7f0', stroke: '#ffffff', strokeWidth: 0.5, fillOpacity: 1 },
+          initial: { fill: '#e8eaf2', stroke: '#ffffff', strokeWidth: 0.6, fillOpacity: 1 },
           hover: { fillOpacity: 0.85, cursor: 'default' }
         },
         markerStyle: {
-          initial: { fill: '#5b5bf6', stroke: '#ffffff', strokeWidth: 2, r: 5 },
-          hover: { fill: '#a855f7', stroke: '#ffffff', cursor: 'pointer' }
+          initial: { fill: '#5b5bf6', stroke: '#ffffff', strokeWidth: 2.5, r: 7 },
+          hover: { stroke: '#5b5bf6', strokeWidth: 3, cursor: 'pointer' }
         },
         onRegionTooltipShow(event, tooltip, code) {
           const n = mapData[code] || 0;
@@ -449,7 +502,7 @@
     return map;
   }
 
-  function drapeCountries(counts) {
+  function tintCountries(counts) {
     const root = $('map');
     const codes = Object.keys(counts);
     const max = Math.max(1, ...codes.map(c => counts[c]));
@@ -459,15 +512,13 @@
     codes.forEach(code => {
       const path = root.querySelector('path[data-code="' + code + '"]');
       if (!path) return;
-      const t = Math.sqrt(counts[code] / max);
-      const drape = flagDrape(path.ownerSVGElement, path, code);
-      if (drape) {
-        path.style.fill = drape;
-        path.style.fillOpacity = 0.72 + 0.28 * t;   // busier places sit more solidly
-        path.style.stroke = 'rgba(70,76,104,.45)';
-      } else {
-        path.style.fill = mix('#d6d5ff', '#8b8bf9', t);
-      }
+      const t = 0.35 + 0.65 * Math.sqrt(counts[code] / max);
+      const rgb = countryTint(code);
+      // wash the flag colour well back towards the map's own grey
+      path.style.fill = rgb
+        ? 'rgb(' + rgb.map(v => Math.round(v + (232 - v) * (1 - 0.42 * t))).join(',') + ')'
+        : mix('#d6d5ff', '#8b8bf9', t);
+      path.style.stroke = '#ffffff';
     });
   }
 
@@ -477,11 +528,24 @@
     try { map.removeMarkers(); } catch (e) {}
     if (!cityData.length) return;
     try {
-      map.addMarkers(cityData.map(c => ({
-        name: c.city,
-        coords: [c.lat, c.lon]
-      })));
+      map.addMarkers(cityData.map(c => ({ name: c.city, coords: [c.lat, c.lon] })));
     } catch (e) {}
+    // swap each plain dot for the city's flag, and size it by how busy the city is
+    const root = $('map');
+    const svg = root.querySelector('svg');
+    if (!svg) return;
+    const max = Math.max(1, ...cityData.map(c => c.visits));
+    root.querySelectorAll('.jvm-marker').forEach((el, i) => {
+      const c = cityData[i];
+      if (!c) return;
+      const fill = flagBadge(svg, c.country);
+      el.setAttribute('r', (6 + 4 * Math.sqrt(c.visits / max)).toFixed(1));
+      if (fill) {
+        el.style.fill = fill;
+        el.style.stroke = '#ffffff';
+        el.style.strokeWidth = '2.5';
+      }
+    });
   }
 
   const mix = (a, b, t) => {
@@ -495,7 +559,7 @@
     const n = Object.keys(mapData).length;
     $('mapCount').textContent = n ? n + (n === 1 ? ' country' : ' countries') : '';
     if (ensureMap()) {
-      requestAnimationFrame(() => { drapeCountries(mapData); placeCities(cities || []); });
+      requestAnimationFrame(() => { tintCountries(mapData); placeCities(cities || []); });
     } else {
       $('map').innerHTML = '<div class="empty">Map couldn\u2019t load</div>';
     }
