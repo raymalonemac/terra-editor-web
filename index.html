@@ -1400,9 +1400,19 @@ function makeIR(sec) {
   for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.4) * (i < sr * .01 ? i / (sr * .01) : 1); }
   return b;
 }
+/* Low sample rate: a 24-step quantiser, plus the 6.5 kHz low-pass in setFx that carries most
+   of the character. A plain mid-tread quantiser rounds anything under half a step to zero, and
+   since this sits on the bus after each algorithm's loudness trim, the three quietest algorithms
+   (#19, #28, #32) fell inside that dead zone and went completely silent - ten of the 96 presets
+   set this flag. Below one step the signal now passes through instead. The two meet within 4%
+   at the boundary, and above one step nothing has changed, so the grit is exactly as it was
+   wherever it can be heard. */
 function crushCurve(on) {
-  const n = 2048, c = new Float32Array(n);
-  for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = on ? Math.round(x * 24) / 24 : x; }
+  const n = 2048, c = new Float32Array(n), step = 1 / 24;
+  for (let i = 0; i < n; i++) {
+    const x = i / (n - 1) * 2 - 1;
+    c[i] = on ? (Math.abs(x) < step ? x : Math.round(x * 24) / 24) : x;
+  }
   return c;
 }
 function setFx(p) {
@@ -1460,7 +1470,9 @@ const TONE = {
   21: { gate: [0.14, 0.38] },
   22: { lp: [1.43, 0.56], q: 0.7, clamp: [0.8, 40] },
   27: { lp: [2.50, 0.00], q: 0.7, clamp: [0.8, 40] },
-  31: { lp: [16.90, -17.80], q: 0.7, gate: [0.14, 0.38], clamp: [0.8, 40] }
+  /* no gate: Voder's came from the one take where the note would not sound on the instrument,
+     so it encoded a playing problem as silence - it muted SOMA's own Voder preset too */
+  31: { lp: [16.90, -17.80], q: 0.7, clamp: [0.8, 40] }
 };
 
 /* Per-algorithm loudness trim, measured rather than tuned by ear. Calibrated against hardware
