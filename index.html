@@ -3258,24 +3258,21 @@ setTimeout(() => { try { boardPicture(FINISHES[st.finish] || FINISHES.light); do
       ['zh', '🇨🇳', '中文'],
       ['ja', '🇯🇵', '日本語']
     ];
-    const KEY = 'terra.lang';
+    /* The page always opens in English. It used to read the browser's language list, which
+       guessed wrong often enough not to be worth it - a phone set to English could still land
+       on another language. The flag picker is the only thing that changes the language now,
+       and only a deliberate choice is remembered.
 
-    function detect() {
-      const want = navigator.languages && navigator.languages.length
-        ? navigator.languages : [navigator.language || 'en'];
-      for (const l of want) {
-        const c = String(l).slice(0, 2).toLowerCase();
-        /* English is the source text, so it has no table - but it still counts as a match, and
-           stopping here is the point: a browser asking for English first and German second
-           would otherwise walk straight past English and land on German. */
-        if (c === 'en' || I18N[c]) return c;
-      }
-      return 'en';
-    }
+       The key is versioned: v1 held values written by that guessing, so every device that
+       carries one starts again in English rather than being stuck in a language nobody chose. */
+    const KEY = 'terra.lang.v2';
 
     let lang = 'en';
-    try { lang = localStorage.getItem(KEY) || detect(); } catch (e) { lang = detect(); }
-    if (lang !== 'en' && !I18N[lang]) lang = 'en';
+    try {
+      localStorage.removeItem('terra.lang');
+      const saved = localStorage.getItem(KEY);
+      if (saved && I18N[saved]) lang = saved;
+    } catch (e) {}
 
     const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'OPTION', 'SELECT', 'INPUT']);
     let busy = false;
