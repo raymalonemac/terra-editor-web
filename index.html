@@ -1399,7 +1399,16 @@ function playVoice(note, p, hold = 0.7) {
   let tail = out;
   { const tn = TONE[a];
     if (tn) {
-      if (tn.lp) { const c = tn.clamp || [0, 1e9], mult = Math.max(c[0], Math.min(c[1], tn.lp[0] + tn.lp[1] * sun));
+      if (tn.lp) {
+        /* Each fit is a straight line through two measurements, at Sun 30 and 220. Two things
+           follow. It says nothing outside that window, so hold it at the endpoints rather than
+           extrapolate — several lines ran to absurd values at 0 and 1. And a low-pass near the
+           fundamental stops shaping a note and starts removing it: at 0.9 x f0 the harmonics
+           are gone and what is left is a thud. The floor keeps the fundamental and the first
+           two harmonics, at the cost of matching the measured brightness on the darkest
+           algorithms — a note that sounds wrong is still better than one that barely sounds. */
+        const sv = Math.max(0.118, Math.min(0.863, sun));
+        const c = tn.clamp || [0, 1e9], mult = Math.max(3, c[0], Math.min(c[1], tn.lp[0] + tn.lp[1] * sv));
         const n = F('lowpass', Math.max(60, Math.min(20000, f * mult)), tn.q || .7); tail.connect(n); tail = n; }
       if (tn.sh) { const n = F('highshelf', Math.min(16000, f * 3)); n.type = 'highshelf'; n.gain.value = tn.sh[0] + tn.sh[1] * Math.log(Math.max(.02, sun)); tail.connect(n); tail = n; }
       if (tn.gate) { /* never all the way to zero: the gate is a two-point fit, and a preset that is
